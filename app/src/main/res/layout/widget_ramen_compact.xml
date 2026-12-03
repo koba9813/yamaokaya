@@ -6,7 +6,10 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="16dp">
+    android:paddingStart="16dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp">
 
     <TextView
         android:id="@+id/widget_shop_name"
@@ -17,7 +20,8 @@
         android:maxLines="1"
         android:text="@string/app_name"
         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-        android:textColor="@color/widget_text_primary" />
+        android:textColor="@color/widget_text_primary"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/widget_distance"

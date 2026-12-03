@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#FF1A1110</color>
+
+    <!-- ウィジェット（ダークテーマ） -->
+    <color name="widget_bg_start">#FF1A1110</color>
+    <color name="widget_bg_end">#FF0D0D0D</color>
+    <color name="widget_text_primary">#FFFFFFFF</color>
+    <color name="widget_text_secondary">#FFB0A5A3</color>
+    <color name="widget_accent">#FFFF5252</color>
+    <color name="widget_card_bg">#FF2A2626</color>
 </resources>

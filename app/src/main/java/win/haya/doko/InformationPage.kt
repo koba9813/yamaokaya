@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -28,9 +27,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,7 +35,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,19 +104,13 @@ internal fun InformationPage(
                     icon = Icons.Filled.LocationOn,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "最寄り店舗と方角",
-                    body = "現在地から最寄りの山岡家までの距離と方角を表示します。画面中央のラーメン画像の上側が、店舗の方向を指しています。"
+                    body = "現在地から最寄りのラーメン店までの距離と方角を表示します。画面中央のラーメン画像の上側が、店舗の方向を指しています。"
                 )
                 FeatureItem(
-                    icon = Icons.Filled.Star,
+                    icon = Icons.Filled.Search,
                     iconTint = MaterialTheme.colorScheme.secondary,
-                    title = "スタンプラリー",
-                    body = "店舗の近くでチェックインすると訪問記録が貯まり、都道府県ごとの進捗を確認できます。"
-                )
-                FeatureItem(
-                    icon = Icons.Filled.PhotoLibrary,
-                    iconTint = MaterialTheme.colorScheme.tertiary,
-                    title = "写真ギャラリー",
-                    body = "アプリ内カメラで撮影した写真を、お気に入りや店舗別アルバムで整理できます。Instagram ストーリーへの共有もできます。"
+                    title = "近い店舗をまとめて表示",
+                    body = "現在地から近い店舗を最大5件、距離順に並べます。タップすると地図アプリで経路を開きます。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Widgets,
@@ -132,7 +122,7 @@ internal fun InformationPage(
                     icon = Icons.Filled.Palette,
                     iconTint = MaterialTheme.colorScheme.secondary,
                     title = "テーマとフォント",
-                    body = "ダーク / ライト / 山岡家の3テーマと、2種類のフォントを設定画面から選べます。"
+                    body = "ダーク / ライト / レッドの3テーマと、2種類のフォントを設定画面から選べます。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Notifications,
@@ -150,19 +140,13 @@ internal fun InformationPage(
                     icon = Icons.Filled.LocationOn,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "位置情報",
-                    body = "最寄り店舗の距離・方角の表示と、チェックインの判定に使います。端末の外へ送信しません。"
-                )
-                FeatureItem(
-                    icon = Icons.Filled.CameraAlt,
-                    iconTint = MaterialTheme.colorScheme.secondary,
-                    title = "カメラ",
-                    body = "アプリ内で写真を撮影するためだけに使います。"
+                    body = "最寄り店舗の距離・方角の表示と、店舗への接近通知に使います。端末の外へ送信しません。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Notifications,
                     iconTint = MaterialTheme.colorScheme.tertiary,
                     title = "通知",
-                    body = "山岡家への接近と、アプリのアップデートのお知らせに使います。"
+                    body = "店舗への接近と、アプリのアップデートのお知らせに使います。"
                 )
             }
 
@@ -178,15 +162,9 @@ internal fun InformationPage(
                 )
                 LinkItem(
                     icon = Icons.Filled.Language,
-                    label = "山岡家公式サイト",
-                    description = "www.yamaokaya.com",
-                    onClick = { openYamaokayaOfficialSite(context) }
-                )
-                LinkItem(
-                    icon = Icons.Filled.Smartphone,
-                    label = "山岡家公式アプリ",
-                    description = "ポイント・クーポンが使える公式アプリ",
-                    onClick = { openYamaokayaOfficialApp(context) }
+                    label = "OpenStreetMap",
+                    description = "店舗データの出典（ODbL 1.0）",
+                    onClick = { openUrlInAppBrowser(context, OSM_COPYRIGHT_URL) }
                 )
             }
 
@@ -209,11 +187,17 @@ internal fun InformationPage(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "本アプリは山岡家の公式アプリではありません。ファンが個人で開発したオープンソースアプリです。",
+                            text = "本アプリは特定のラーメン店チェーンの公式アプリではありません。個人が開発したオープンソースアプリです。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    HorizontalDivider()
+                    Text(
+                        text = "店舗データは OpenStreetMap の contributors によるもので、ODbL 1.0 で提供されます。収録内容の正確性は保証されません。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     HorizontalDivider()
                     AboutRow("バージョン", versionName)
                     AboutRow("開発", "koba9813")
@@ -251,14 +235,14 @@ private fun HeroCard(versionName: String) {
                     .clip(RoundedCornerShape(24.dp))
             )
             Text(
-                text = "Yamaokaya is Doko?",
+                text = "Ramen is Doko?",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "最寄りの山岡家までの距離と方角を、ひと目で確認できるアプリです。",
+                text = "最寄りのラーメン店までの距離と方角を、ひと目で確認できるアプリです。",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center

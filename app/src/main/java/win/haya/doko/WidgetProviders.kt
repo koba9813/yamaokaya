@@ -15,7 +15,7 @@ import android.widget.RemoteViews
  * 標準ウィジェット。配置されたサイズに応じて small / wide / tall の
  * 3 種類のレイアウトを自動で切り替える。
  */
-class YamaokayaWidgetProvider : AppWidgetProvider() {
+class RamenWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
@@ -43,11 +43,11 @@ class YamaokayaWidgetProvider : AppWidgetProvider() {
 }
 
 /** 4×1 の横長 1 行ウィジェット。店舗名と距離だけをコンパクトに表示する。 */
-class YamaokayaCompactWidgetProvider : AppWidgetProvider() {
+class RamenCompactWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
-            WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_yamaokaya_compact)
+            WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_ramen_compact)
         }
     }
 
@@ -57,7 +57,7 @@ class YamaokayaCompactWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle?
     ) {
-        WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_yamaokaya_compact)
+        WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_ramen_compact)
     }
 
     override fun onEnabled(context: Context) {
@@ -67,11 +67,11 @@ class YamaokayaCompactWidgetProvider : AppWidgetProvider() {
 }
 
 /** 2×2 のミニマルウィジェット。距離を大きく表示する。 */
-class YamaokayaMinimalWidgetProvider : AppWidgetProvider() {
+class RamenMinimalWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
-            WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_yamaokaya_minimal)
+            WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_ramen_minimal)
         }
     }
 
@@ -81,7 +81,7 @@ class YamaokayaMinimalWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle?
     ) {
-        WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_yamaokaya_minimal)
+        WidgetUpdater.updateFixed(context, appWidgetManager, appWidgetId, R.layout.widget_ramen_minimal)
     }
 
     override fun onEnabled(context: Context) {
@@ -96,14 +96,14 @@ internal object WidgetUpdater {
     /** すべてのウィジェット（全種類）を更新する。設定変更時にも呼ぶ。 */
     fun updateAll(context: Context) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
-        updateProvider(context, appWidgetManager, YamaokayaWidgetProvider::class.java) { appWidgetId ->
+        updateProvider(context, appWidgetManager, RamenWidgetProvider::class.java) { appWidgetId ->
             selectLayout(context, appWidgetManager.getAppWidgetOptions(appWidgetId))
         }
-        updateProvider(context, appWidgetManager, YamaokayaCompactWidgetProvider::class.java) {
-            R.layout.widget_yamaokaya_compact
+        updateProvider(context, appWidgetManager, RamenCompactWidgetProvider::class.java) {
+            R.layout.widget_ramen_compact
         }
-        updateProvider(context, appWidgetManager, YamaokayaMinimalWidgetProvider::class.java) {
-            R.layout.widget_yamaokaya_minimal
+        updateProvider(context, appWidgetManager, RamenMinimalWidgetProvider::class.java) {
+            R.layout.widget_ramen_minimal
         }
     }
 
@@ -163,7 +163,7 @@ internal object WidgetUpdater {
         val maxHeightDp = (maxHeightRaw / density).toInt()
 
         android.util.Log.d(
-            "YamaokayaWidget",
+            "RamenWidget",
             "sizes raw/minW=$minWidthRaw maxW=$maxWidthRaw minH=$minHeightRaw maxH=$maxHeightRaw " +
                 "dp/minW=$minWidthDp maxW=$maxWidthDp minH=$minHeightDp maxH=$maxHeightDp"
         )
@@ -177,9 +177,9 @@ internal object WidgetUpdater {
             minWidthDp >= 170 || maxWidthDp >= 200
 
         return when {
-            isTall -> R.layout.widget_yamaokaya_tall
-            isWide -> R.layout.widget_yamaokaya_wide
-            else -> R.layout.widget_yamaokaya
+            isTall -> R.layout.widget_ramen_tall
+            isWide -> R.layout.widget_ramen_wide
+            else -> R.layout.widget_ramen
         }
     }
 
@@ -196,16 +196,9 @@ internal object WidgetUpdater {
         }
 
         val current = Coordinates(location.latitude, location.longitude)
-        val nearestShops = YamaokayaFinder.getRegisteredShops()
-            .map {
-                ShopInfo(
-                    name = it.name,
-                    coordinates = it.coordinates,
-                    distanceMeters = calculateDistanceMeters(current, it.coordinates),
-                    bearingDegrees = 0.0
-                )
-            }
-            .sortedBy { it.distanceMeters }
+        // ウィジェットだけが起動している場合もあるので、データ未読み込みならここで読む。
+        ShopFinder.load(context)
+        val nearestShops = ShopFinder.findNearestShops(current, 3)
 
         if (nearestShops.isEmpty()) {
             setDefaultMessage(views, layoutId, context.getString(R.string.widget_no_shop))
@@ -216,17 +209,17 @@ internal object WidgetUpdater {
         views.setTextViewText(R.id.widget_shop_name, nearest.name)
         views.setTextViewText(R.id.widget_distance, formatWidgetDistance(nearest.distanceMeters))
 
-        if (layoutId == R.layout.widget_yamaokaya_wide) {
+        if (layoutId == R.layout.widget_ramen_wide) {
             bindMapButton(context, views, nearest)
         }
 
-        if (layoutId == R.layout.widget_yamaokaya_tall) {
+        if (layoutId == R.layout.widget_ramen_tall) {
             bindMultipleShops(views, nearestShops)
         }
     }
 
     private fun setDefaultMessage(views: RemoteViews, layoutId: Int, message: String) {
-        if (layoutId == R.layout.widget_yamaokaya_tall) {
+        if (layoutId == R.layout.widget_ramen_tall) {
             views.setTextViewText(R.id.widget_title, message)
             bindMultipleShops(views, emptyList())
         } else {
@@ -236,8 +229,9 @@ internal object WidgetUpdater {
     }
 
     private fun bindMapButton(context: Context, views: RemoteViews, shop: ShopInfo) {
+        // geo: URI を使い、端末内の任意の地図アプリで開く（Google Maps 依存を回避）
         val mapUri = Uri.parse(
-            "https://www.google.com/maps/dir/?api=1&destination=${shop.coordinates.lat},${shop.coordinates.lon}"
+            "geo:0,0?q=${shop.coordinates.lat},${shop.coordinates.lon}(${Uri.encode(shop.name)})"
         )
         val mapIntent = Intent(Intent.ACTION_VIEW, mapUri)
         val mapPendingIntent = PendingIntent.getActivity(

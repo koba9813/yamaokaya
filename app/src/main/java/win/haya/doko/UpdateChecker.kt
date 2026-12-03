@@ -31,6 +31,9 @@ internal object UpdateChecker {
     private const val MAX_APK_BYTES = 200 * 1024 * 1024
 
     suspend fun checkForUpdate(context: Context): ReleaseInfo? = withContext(Dispatchers.IO) {
+        // F-Droid 版（foss）ではアプリ内アップデートを行わない
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return@withContext null
+
         val currentVersion = getAppVersionName(context)
         val connection = URL(RELEASE_API_URL).openConnection() as HttpURLConnection
         connection.apply {

@@ -1,18 +1,18 @@
-const CACHE_NAME = 'yamaokaya-is-doko-v2';
+const CACHE_NAME = 'yamaokaya-is-doko-v5';
 const ASSETS = [
   './',
   './index.html',
+  './iphone.html',
+  './iphone-guide.css',
   './style.css',
   './app.js',
   './manifest.json',
   './shops.json',
   './img/yamaokaya.png',
-  './img/gyoza.png',
-  './img/miso.jpg',
-  './img/shio.jpg',
-  './img/tokusei_miso.jpg',
-  './img/kara_miso.jpg',
-  './img/icon.png'
+  './img/icon.png',
+  './img/ios-install/step-01-share.svg',
+  './img/ios-install/step-02-home-screen.svg',
+  './img/ios-install/step-03-add.svg'
 ];
 
 self.addEventListener('install', (event) => {

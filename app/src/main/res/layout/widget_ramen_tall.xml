@@ -5,7 +5,10 @@
     android:layout_height="wrap_content"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingStart="16dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="16dp">
 
     <TextView
         android:id="@+id/widget_title"
@@ -15,12 +18,15 @@
         android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
         android:textColor="@color/widget_text_secondary" />
 
+    <!-- 店舗1 -->
     <LinearLayout
         android:id="@+id/widget_shop_row_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
+        android:background="@drawable/widget_card_bg"
         android:orientation="horizontal"
+        android:padding="8dp"
         android:visibility="gone">
 
         <TextView
@@ -31,7 +37,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-            android:textColor="@color/widget_text_primary" />
+            android:textColor="@color/widget_text_primary"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_distance_1"
@@ -43,12 +50,15 @@
             android:textColor="@color/widget_accent" />
     </LinearLayout>
 
+    <!-- 店舗2 -->
     <LinearLayout
         android:id="@+id/widget_shop_row_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
+        android:background="@drawable/widget_card_bg"
         android:orientation="horizontal"
+        android:padding="8dp"
         android:visibility="gone">
 
         <TextView
@@ -71,12 +81,15 @@
             android:textColor="@color/widget_accent" />
     </LinearLayout>
 
+    <!-- 店舗3 -->
     <LinearLayout
         android:id="@+id/widget_shop_row_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
+        android:background="@drawable/widget_card_bg"
         android:orientation="horizontal"
+        android:padding="8dp"
         android:visibility="gone">
 
         <TextView

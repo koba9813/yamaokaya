@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 620" role="img" aria-labelledby="title desc">
+  <title id="title">ホーム画面に追加を選択</title>
+  <desc id="desc">Safariの共有メニューをスクロールし、「ホーム画面に追加」を選ぶ操作イメージ</desc>
+  <rect width="360" height="620" rx="28" fill="#eef0f4"/>
+  <rect x="25" y="8" width="310" height="604" rx="47" fill="#242326"/>
+  <rect x="34" y="17" width="292" height="586" rx="38" fill="#f7f7f8"/>
+  <rect x="139" y="21" width="82" height="21" rx="11" fill="#242326"/>
+  <text x="57" y="53" fill="#18181a" font-family="Arial,sans-serif" font-size="13" font-weight="700">9:41</text>
+  <g fill="#18181a"><rect x="265" y="43" width="3" height="7" rx="1"/><rect x="270" y="40" width="3" height="10" rx="1"/><rect x="275" y="37" width="3" height="13" rx="1"/><path d="M284 42q8-8 16 0l-8 9z"/><rect x="304" y="39" width="13" height="11" rx="2"/><rect x="317" y="42" width="2" height="5" rx="1"/></g>
+  <text x="180" y="89" fill="#514d4c" font-family="Arial,sans-serif" font-size="12" text-anchor="middle">Yamaokaya is Doko?</text>
+  <text x="180" y="153" fill="#777" font-family="Arial,sans-serif" font-size="29" font-weight="700" text-anchor="middle">8.42 km</text>
+  <circle cx="180" cy="218" r="46" fill="#eee4dc"/>
+  <image href="../yamaokaya.png" x="146" y="184" width="68" height="68" preserveAspectRatio="xMidYMid meet"/>
+  <rect x="35" y="270" width="290" height="322" rx="26" fill="#fff"/>
+  <rect x="153" y="279" width="54" height="5" rx="3" fill="#d3d3d6"/>
+  <text x="180" y="309" fill="#1c1c1e" font-family="Arial,sans-serif" font-size="14" font-weight="700" text-anchor="middle">共有</text>
+  <rect x="52" y="324" width="256" height="72" rx="13" fill="#f5f5f7"/>
+  <rect x="62" y="334" width="48" height="48" rx="9" fill="#fff" stroke="#e5e5e8"/>
+  <image href="../icon.png" x="65" y="337" width="42" height="42" preserveAspectRatio="xMidYMid slice"/>
+  <text x="120" y="352" fill="#222" font-family="Arial,sans-serif" font-size="11" font-weight="700">Yamaokaya is Doko?</text>
+  <text x="120" y="370" fill="#777" font-family="Arial,sans-serif" font-size="9">ページを共有</text>
+  <g>
+    <circle cx="92" cy="430" r="20" fill="#e1edff"/><circle cx="151" cy="430" r="20" fill="#e1f3e6"/><circle cx="210" cy="430" r="20" fill="#f3e7ff"/><circle cx="269" cy="430" r="20" fill="#eee"/>
+    <text x="92" y="434" fill="#2875d1" font-family="Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle">M</text>
+    <text x="151" y="434" fill="#30894c" font-family="Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle">□</text>
+    <text x="210" y="434" fill="#7744a8" font-family="Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle">✉</text>
+    <text x="269" y="434" fill="#444" font-family="Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle">•••</text>
+    <text x="92" y="463" fill="#555" font-family="Arial,sans-serif" font-size="8" text-anchor="middle">AirDrop</text>
+    <text x="151" y="463" fill="#555" font-family="Arial,sans-serif" font-size="8" text-anchor="middle">メッセージ</text>
+    <text x="210" y="463" fill="#555" font-family="Arial,sans-serif" font-size="8" text-anchor="middle">メール</text>
+    <text x="269" y="463" fill="#555" font-family="Arial,sans-serif" font-size="8" text-anchor="middle">その他</text>
+  </g>
+  <line x1="52" y1="478" x2="308" y2="478" stroke="#e6e6e8"/>
+  <g fill="#333" font-family="Arial,sans-serif" font-size="11">
+    <text x="88" y="502">リンクをコピー</text>
+    <text x="88" y="535">ブックマークを追加</text>
+  </g>
+  <rect x="49" y="544" width="262" height="38" rx="10" fill="#fff6f2" stroke="#c62828" stroke-width="2.5"/>
+  <rect x="62" y="552" width="21" height="21" rx="5" fill="#f2f1ef" stroke="#a8a6a2"/>
+  <path d="M72.5 556v13m-6.5-6.5h13" stroke="#65615e" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="93" y="568" fill="#a51f25" font-family="Arial,sans-serif" font-size="11" font-weight="700">ホーム画面に追加</text>
+  <path d="m288 559 4 4-4 4" fill="none" stroke="#a6a4a2" stroke-width="1.5"/>
+  <rect x="137" y="588" width="86" height="4" rx="2" fill="#242326"/>
+</svg>

@@ -6,9 +6,11 @@ data class AppSettings(
     val proximityNotificationEnabled: Boolean = true,
     val trackerNotificationEnabled: Boolean = true,
     val locationUpdateIntervalSeconds: Int = 10,
+    val proximityNotificationRadiusMeters: Int = 50,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val fontMode: FontMode = FontMode.SMART_FONT_UI
 )
+
 
 class SettingsRepository(context: Context) {
 
@@ -20,6 +22,9 @@ class SettingsRepository(context: Context) {
             trackerNotificationEnabled = prefs.getBoolean("tracker_notification", true),
             locationUpdateIntervalSeconds = normalizeLocationUpdateInterval(
                 prefs.getInt("location_update_interval", DEFAULT_LOCATION_INTERVAL_SECONDS)
+            ),
+            proximityNotificationRadiusMeters = normalizeProximityRadius(
+                prefs.getInt("proximity_radius_meters", DEFAULT_PROXIMITY_RADIUS_METERS)
             ),
             themeMode = ThemeMode.fromStorageKey(prefs.getString("theme_mode", null)),
             fontMode = FontMode.fromStorageKey(prefs.getString("font_mode", null))
@@ -34,6 +39,10 @@ class SettingsRepository(context: Context) {
                 "location_update_interval",
                 normalizeLocationUpdateInterval(settings.locationUpdateIntervalSeconds)
             )
+            .putInt(
+                "proximity_radius_meters",
+                normalizeProximityRadius(settings.proximityNotificationRadiusMeters)
+            )
             .putString("theme_mode", settings.themeMode.storageKey)
             .putString("font_mode", settings.fontMode.storageKey)
             .apply()
@@ -43,8 +52,14 @@ class SettingsRepository(context: Context) {
         /** 設定画面で選べる位置情報の更新間隔（秒）。 */
         val LOCATION_UPDATE_INTERVAL_OPTIONS = listOf(5, 10, 30, 60)
 
+        /** 設定画面で選べる接近通知の距離（メートル）。 */
+        val PROXIMITY_RADIUS_OPTIONS = listOf(50, 100, 200, 500)
+
         /** 既定の位置情報の更新間隔（秒）。 */
         const val DEFAULT_LOCATION_INTERVAL_SECONDS = 10
+
+        /** 既定の接近通知距離（メートル）。 */
+        const val DEFAULT_PROXIMITY_RADIUS_METERS = 50
 
         /**
          * 想定外の値（0・負数・巨大な値）は既定値に丸める。
@@ -55,6 +70,14 @@ class SettingsRepository(context: Context) {
                 seconds
             } else {
                 DEFAULT_LOCATION_INTERVAL_SECONDS
+            }
+
+        /** 接近通知距離のバリデーション。想定外の値は既定値に丸める。 */
+        fun normalizeProximityRadius(meters: Int): Int =
+            if (meters in PROXIMITY_RADIUS_OPTIONS) {
+                meters
+            } else {
+                DEFAULT_PROXIMITY_RADIUS_METERS
             }
     }
 }

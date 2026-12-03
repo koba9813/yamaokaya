@@ -2,153 +2,133 @@
 
 ## プロジェクト概要
 
-**Yamaokaya is Doko?** は、現在地から最寄りの「山岡家」ラーメン店までの距離と方角を表示するフリー・オープンソースの Android アプリです。
+**Ramen is Doko?** は、現在地から最寄りのラーメン店までの距離と方角を表示するフリー・オープンソースの Android アプリです。
 
-- リポジトリ: `https://github.com/koba9813/yamaokaya`
+- リポジトリ: `https://github.com/koba9813/yamaokaya`（リポジトリ名は旧名のまま）
 - ブランチ: `main`
-- パッケージ名: `win.haya.doko`
-- 現在のバージョン: `V.beta3.2`（`app/build.gradle.kts` の `versionName`、`versionCode = 8`）
+- パッケージ名: `win.haya.doko`（旧バージョンからのアプリ内アップデートを維持するため変更しない）
+- 現在のバージョン: `V.beta4.0`（`app/build.gradle.kts` の `versionName`、`versionCode = 10`。F-Droid 対応版）
+- 店舗データ: OpenStreetMap 由来の全国 15,000 店舗以上を `assets/ramen_shops.tsv` に同梱
+
+### V.beta4.0 での方針転換（旧「山岡家 is Doko?」から）
+
+- 特定チェーン専用アプリから、任意のラーメン店を探すアプリへ転換
+- 店舗データは静的な手書きリスト（旧 `YamaokayaFinder.kt`、199 店舗）から、OSM 抽出データ（`ShopFinder` + `assets/ramen_shops.tsv`）へ置き換え
+- スタンプラリー / 写真ギャラリー / アプリ内カメラ / Instagram 共有 / 山岡家公式アプリ導線は削除（「探す・方角・距離」に集中）
+- バックアップは設定（テーマ・フォント・通知）のみに簡素化
+- テーマ `ThemeMode.YAMAOKAYA` は `ThemeMode.RED` に改名。保存キーは `"yamaokaya"` のまま（既存ユーザーの選択を失わないため）
+- 旧「山岡家」の手書き店舗リストは `tools/curated/yamaokaya.tsv` として残し、OSM データに重複排除してマージ
 
 ## 技術スタック
 
 - Kotlin / Jetpack Compose
 - Material Design 3（配色テーマはアプリ内で切り替え）
-- CameraX（アプリ内カメラ）/ Coil（ギャラリーの画像読み込み）
 - Android 標準 LocationManager（Google Play Services 非依存）
 - minSdk: 24 / targetSdk: 35 / compileSdk: 35
 - AGP: 8.7.3 / Kotlin: 2.0.0 / Gradle: 8.13
 
-## 最近の開発状況
+## 店舗データのパイプライン
 
-### 直近のコミット
+- `tools/fetch_osm_ramen.py` が Overpass API から日本国内のラーメン店を取得し、`app/src/main/assets/ramen_shops.tsv` を書き出す
+  - 収集条件: `amenity=restaurant|fast_food|pub|bar` かつ `cuisine~ramen|ラーメン|noodle`、または店名に `ラーメン|らーめん|らあめん|中華そば|支那そば|つけ麺` を含むもの
+  - 日本のエリア ID `3600382313` を使う。`area["ISO3166-1"="JP"]` 形式はミラーによって 504 になる
+  - 出力形式は `緯度<TAB>経度<TAB>店名`（緯度の昇順）。1 行目以降 `#` 始まりはコメント
+  - 全国一括クエリは 1 本 40〜140 秒かかる。公式 `overpass-api.de` は環境により 406/502 を返すため、`maps.mail.ru` のミラーを先頭にしている（1 本が全滅しても他は続行する）
+- `tools/curated/*.tsv` に手動キュレーションした店舗を置くと、150m 以内の OSM データを重複として除いてマージされる
+- データは ODbL 1.0。アプリ内（Information ページ）と `NOTICE.md` に出典を表示している
 
-1. `e15d9f0` V.beta3.1 に更新（versionCode 4）
-2. `93adc9b` アップデート確認ダイアログを刷新 → その後のコミット群（`688a2e5` 〜 `a653884`）で Liquid Glass（ベータ）・新デザイン・ウィジェットのバリエーションを追加し、V.beta3.2 / V.beta3.2.1 としてリリース
-3. `a14518a` Liquid Glass関連のUI/UXをV.beta3.1の状態に戻す（ウィジェットのバリエーションは維持）
-4. `d1dbfbe` V.beta3.1.1 に更新（versionCode 7）
-5. V.beta3.2 に更新（versionCode 8）— ギャラリー全面刷新、Instagram ストーリー共有、アップデート通知、公式アプリ導線、Information 刷新、コントラスト修正ほか
+## 実装済み: 店舗検索
 
-### 取り下げ: Liquid Glass（ベータ）
+- `ShopFinder`（`app/src/main/java/win/haya/doko/ShopFinder.kt`）が assets の TSV を読み込み、`findNearestShops(current, limit)` で近い順に返す
+- 読み込みは `MainViewModel` の `viewModelScope`（Dispatchers.IO）で 1 度だけ実行。`ShopFinder.load()` は冪等
+- 距離計算は全店舗走査だが、上位 N 件だけを保持する挿入方式（全店舗ソートを避ける）。方位の計算は返す店舗のみ
+- 起動直後などデータ未読み込みのときは検索せず、読み込み完了後に最新の現在地で再計算する
+- ウィジェットと距離トラッカーサービスは自前で `ShopFinder.load(context)` を呼ぶ（Activity 無しで起動される場合があるため）
 
-- V.beta3.2 / V.beta3.2.1 で追加した Liquid Glass と新デザインシステムは取り下げました（GitHub Release・タグも削除済み）
-- 各画面とアップデートダイアログは V.beta3.1 のデザインに戻っています。ウィジェットのバリエーション（3 種類）のみ維持し、V.beta3.1.1 としてリリース
-- ウィジェットはガラス描画を廃止して通常スタイルに固定（Liquid Glass 設定自体が削除されたため）
-- V.beta3.2 / V.beta3.2.1 から V.beta3.1.1 へは、アプリ内アップデートでは案内されません（versionName の数値比較のため、手動で APK をインストールする必要がある）
+## 実装済み: テーマ切り替え
 
-### 実装済み: テーマ切り替え
-
-- `ThemeMode`（ダーク / ライト / 山岡家）を設定画面から切り替え、`SharedPreferences`（`app_settings` / `theme_mode`）に保存し起動時に復元
-- ダーク = 既定。従来どおり端末の壁紙由来カラー（Android 12+ の dynamic color）を使う
+- `ThemeMode`（ダーク / ライト / レッド）を設定画面から切り替え、`SharedPreferences`（`app_settings` / `theme_mode`）に保存し起動時に復元
+- ダーク = 既定。端末の壁紙由来カラー（Android 12+ の dynamic color）を使う
 - ライト = 白を基調とした配色（`primary` は `#D71920`）
-- 山岡家 = 赤 `#D71920` / 黒 `#111111` / 白 / 金 `#F5B82E` / ブラウン `#6B211B`
-- 配色は `Color.kt` のトークン → `AppTheme.kt` のカラースキームに集約（`colorSchemeFor(themeMode)`）。設定画面のプレビューも同じスキームを参照
+- レッド = 赤 `#D71920` / 黒 `#111111` / 白 / 金 `#F5B82E` / ブラウン `#6B211B`（旧「山岡家」テーマ）
+- 配色は `Color.kt` のトークン → `AppTheme.kt` のカラースキームに集約（`colorSchemeFor(themeMode)`）
 - ステータスバー / ナビゲーションバーのアイコン色もテーマに追従（`WindowCompat`）
-- 既知の制約: 山岡家テーマの赤い見出しは黒背景でコントラスト 3.6:1（太字見出しとしては可読だが AA 通常テキスト基準は満たさない）
+- 既知の制約: レッドテーマの赤い見出しは黒背景でコントラスト 3.6:1（太字見出しとしては可読だが AA 通常テキスト基準は満たさない）
 
-### 実装済み: フォント切り替え
+## 実装済み: フォント切り替え
 
 - `FontMode`（Smart Font UI / 丸ゴシック）を設定画面から切り替え、`SharedPreferences`（`app_settings` / `font_mode`）に保存し起動時に復元
-- Smart Font UI = 既定。`res/font/smart_font_ui.otf`。1 ウェイトのみのため、太字は Compose の合成太字（FontSynthesis）に任せる
-- 丸ゴシック = `res/font/zen_maru_gothic_regular.ttf` / `zen_maru_gothic_bold.ttf`（Zen Maru Gothic）
-- フォントは `AppTheme.kt` の `fontFamilyFor` / `typographyFor` に集約し、`YamaokayaTheme(themeMode, fontMode)` でアプリ全体に適用
-- 設定画面のフォント選択プレビュー（「あアA」）も同じフォントファミリーを参照
-- バックアップの `settings.json` に `font` を保存。旧バックアップに項目がない場合は Smart Font UI にフォールバック
+- Smart Font UI = 既定。`res/font/smart_font_ui.otf`。1 ウェイトのみのため太字は合成太字
+- 丸ゴシック = `zen_maru_gothic_regular.ttf` / `zen_maru_gothic_bold.ttf`（Zen Maru Gothic）
+- フォントは `AppTheme.kt` の `fontFamilyFor` / `typographyFor` に集約し、`RamenTheme(themeMode, fontMode)` でアプリ全体に適用
 
-### 実装済み: カメラ / ギャラリー
+## 実装済み: メイン画面
 
-- CameraX によるアプリ内カメラ（`CameraCaptureScreen`）と、端末の写真選択（`PickVisualMedia`）の両方に対応
-- ギャラリーは Coil + 店舗名検索 / 店舗フィルタ / 複数選択と一括削除 / ピンチズーム表示
-- カメラ画面と写真ビューアは意図的に黒背景（メディア表示のためテーマ非依存）
+- 上部のタイトルは `Ramen is` + 状態（`Doko?` / 距離 / `Koko`）。スプラッシュ後にアニメーションで移動する
+- 店舗から 50m 以内（`KOKO_RADIUS_METERS`）で「Koko」表示と「ここだ！」カードに切り替わる
+- 近い店舗を最大 5 件、横スクロールで表示（タップで geo: URI を開く）
+- 画面中央のラーメン画像は方位センサーに追従して回転し、タップで別の写真に切り替わる
+- ルート表示は `geo:0,0?q=lat,lon(label)`。地図アプリが無ければ Google Maps の URL をブラウザで開く
 
-### 実装済み: ウィジェットのバリエーション
+## 実装済み: ウィジェットのバリエーション
 
-- 標準（4×2 ベース、サイズに応じて small / wide / tall を自動切替）— `YamaokayaWidgetProvider`
-- コンパクト（4×1、店舗名 + 距離を 1 行表示）— `YamaokayaCompactWidgetProvider`
-- ミニマル（2×2、距離を大きく表示）— `YamaokayaMinimalWidgetProvider`
-- 更新処理は `WidgetUpdater`（`YamaokayaWidgetProvider.kt` 内）に共通化。`updateAllWidgets` は 3 種類すべてを更新する
-- 新レイアウト: `widget_yamaokaya_compact.xml` / `widget_yamaokaya_minimal.xml`（`previewLayout` でウィジェットピッカーにプレビュー表示、Android 12+）
-- ウィジェットピッカーの表示名: 標準（サイズで変化）/ コンパクト / ミニマル
-- 配色はテーマ非連動のライト固定
+- 標準（4×2 ベース、サイズに応じて small / wide / tall を自動切替）— `RamenWidgetProvider`
+- コンパクト（4×1、店舗名 + 距離を 1 行表示）— `RamenCompactWidgetProvider`
+- ミニマル（2×2、距離を大きく表示）— `RamenMinimalWidgetProvider`
+- 更新処理は `WidgetUpdater`（`WidgetProviders.kt` 内）に共通化。`updateAllWidgets` は 3 種類すべてを更新する
+- レイアウト: `widget_ramen*.xml`（`previewLayout` でウィジェットピッカーにプレビュー表示、Android 12+）
+- 配色は端末のダークモード設定に追従（values-night で切り替え）。アプリ内のテーマ選択とは独立
+- RemoteViews の制約上、`<View>` などの許可されないクラスを使えない（アクセントバーは背景 drawable 側で描く）
+- 店舗データは最大 3 件だけ取得して表示する（`ShopFinder.findNearestShops(current, 3)`）
 
-### 実装済み: データの引き継ぎ（バックアップ）
+## 実装済み: データの引き継ぎ（バックアップ）
 
-- 写真・スタンプラリー・設定を 1 つの ZIP（`manifest.json` / `stamps.json` / `settings.json` / `photos.json` / `photos/*.webp`）にまとめ、SAF（Storage Access Framework）の `CreateDocument` / `OpenDocument` で保存・復元
+- 設定を 1 つの ZIP（`manifest.json` / `settings.json`）にまとめ、SAF の `CreateDocument` / `OpenDocument` で保存・復元
 - 書き出し後は共有用コピーを `cacheDir/backup_share/` に作成し、共有シートで他端末へ送信可能
-- 読み込みは **追加で読み込む（マージ）** と **完全に置き換える** の 2 方式
-  - 追加: 重複写真（店舗名＋タイムスタンプ一致）はスキップ、スタンプは回数が多い方／日時が新しい方を採用、設定は変えない
-  - 置き換え: 写真を別フォルダー（`shop_photos_staging`）へ書き出してから `shop_photos` と入れ替えるため、途中で失敗しても既存の写真は残る
+- 旧バージョン（写真・スタンプラリー入り、format 1）のバックアップも読み込める。設定以外のエントリーは無視する
 - 外部バックアップ由来の値は検証してから保存
-  - 店舗名の長さ 50 文字以内、パス区切り・ `"."` / `".."` を正規化・除外
-  - チェックイン回数は `0..100_000` にクランプ、未来日時は現在時刻にクランプ
   - 位置情報更新間隔は `{5,10,30,60}` 以外なら既定値 10 秒に丸める
-  - テーマは不明なら `DARK` にフォールバック
-- パストラバーサル対策：エントリー ID に `/` や `..` を含むものは読み込まない
-- ZIP 爆弾対策：JSON 8 MB / 写真 1 枚 32 MB / 合計展開 1 GB の上限
-- 写真情報が欠けたバックアップ（`photos.json` にない写真ファイル、または `manifest.json` の `photoCount` と実数が不一致）は、データを触る前にエラーとして弾く
-- 単体テスト 13 件追加（合計 42 件、全件成功）
-- 関連ファイル:
-  - `app/src/main/java/win/haya/doko/BackupManager.kt` — 書き出し／読み込みの核心ロジック
-  - `app/src/main/java/win/haya/doko/BackupSection.kt` — 設定画面の UI と SAF 連携
-  - `app/src/main/java/win/haya/doko/PhotoRepository.kt` — `containsPhoto` / `saveImportedPhoto` / `replaceAllWith` / `sanitize` 強化
-  - `app/src/main/java/win/haya/doko/StampRepository.kt` — `getAllRecords` / `restoreFromBackup` / `mergeStampStates`
-  - `app/src/main/java/win/haya/doko/SettingsRepository.kt` — `normalizeLocationUpdateInterval`
-  - `app/src/main/res/xml/file_paths.xml` — FileProvider を用途別サブフォルダーに限定
-  - `app/src/test/java/win/haya/doko/BackupManagerTest.kt` — 13 件のユニットテスト
+  - 接近通知の距離は選択肢以外なら既定値に丸める
+  - テーマ・フォントは不明なら `DARK` / `SMART_FONT_UI` にフォールバック
+- ZIP 爆弾対策：JSON 8 MB / 読み飛ばすエントリー 32 MB の上限
+- 関連ファイル: `BackupManager.kt` / `BackupSection.kt` / `SettingsRepository.kt` / `app/src/test/java/win/haya/doko/BackupManagerTest.kt`
 
-### 実装済み: アプリ内アップデート
+## 実装済み: アプリ内アップデート
 
 GitHub Releases から最新 APK を自動確認し、アプリ内でダウンロード・インストールする機能があります。
 
-- 自動チェック: `YamaokayaScreen` 起動時（スプラッシュ後 1.2 秒）に GitHub Releases を確認
+- 自動チェック: `MainScreen` 起動時（スプラッシュ後 1.2 秒）。起動時の自動チェックは 6 時間間隔に間引き
 - 手動チェック: 設定画面「アップデート」セクションから確認可能
 - 新しいバージョンがある場合、ダイアログでリリースノートを表示し、「ダウンロードしてインストール」で APK を取得・インストール
-- 必要に応じて「不明なアプリのインストール」権限設定画面を開く
-- APK ダウンロードに HTTP ステータスとサイズの検証を追加（途中で切れたダウンロードを検出）
+- APK ダウンロードに HTTP ステータスとサイズの検証を追加
+- 関連ファイル: `UpdateChecker.kt` / `UpdateFlow.kt` / `MainScreen.kt` / `SettingsPage.kt`
 
-関連ファイル:
-- `app/src/main/java/win/haya/doko/UpdateChecker.kt`
-- `app/src/main/java/win/haya/doko/UpdateFlow.kt`
-- `app/src/main/java/win/haya/doko/YamaokayaScreen.kt`
-- `app/src/main/java/win/haya/doko/SettingsPage.kt`
+## 実装済み: アップデート通知
 
-### 実装済み: アップデート通知
-
-- WorkManager（`work-runtime-ktx` 2.9.1）で 12 時間ごとに GitHub Releases を定期チェックし、新バージョンがあればアプリの通知（チャンネル「アップデート」）でお知らせ
-- 通知済みのバージョンを `SharedPreferences` に記録し、同じバージョンで重複通知しない（アプリ内ダイアログ表示時にも記録）
+- WorkManager（`work-runtime-ktx` 2.9.1）で 12 時間ごとに GitHub Releases を定期チェックし、新バージョンがあれば通知（チャンネル「アップデート」）
+- 通知済みのバージョンを `SharedPreferences` に記録し、同じバージョンで重複通知しない
 - 通知タップでアプリが起動し、即座にアップデートダイアログを表示（`singleTop` + `onNewIntent`）
-- 起動時の自動チェックは 6 時間間隔に間引き（GitHub API を叩きすぎないため）
 - 関連ファイル: `UpdateCheckWorker.kt` / `NotificationUtils.kt` / `MainActivity.kt`
 
-### 実装済み: ギャラリーの全面刷新
+## 実装済み: Information ページ
 
-- フルブリードの3列グリッド＋「写真 / 店舗 / お気に入り」の3タブ（SegmentedButton）
-- お気に入り（`PhotoRepository` に永続化）・店舗別アルバム（表紙＋枚数）・月ジャンプ（月チップ＋スクロール）
-- 共有はボトムシート形式（Instagram ストーリー / LINE / X / その他）
-- メイン画面・スタンプラリーのギャラリーボタンは、写真の取り込み（Photo Picker）ではなくギャラリーページへ遷移するように変更（写真の追加はアプリ内カメラのみに）
-- 関連ファイル: `GalleryScreen.kt` / `PhotoRepository.kt` / `ShareWatermark.kt`
+- アプリアイコン・バージョン表示のヒーローカード、主な機能、権限の説明、リンク（GitHub / OpenStreetMap）、このアプリについて のセクション構成
+- 店舗データの出典（ODbL 1.0）を明記
 
-### 実装済み: Instagram ストーリー共有と透かし
+## F-Droid 対応（配布準備）
 
-- 共有画像に「Yamaokaya is Doko?」の透かし（左上から下への縦向き、白文字＋影）
-- Instagram ストーリーは 9:16（1080×1920）のキャンバス画像（ぼかし背景＋中央に写真＋透かし）を生成して共有（9:16 トリミングで透かしが切れないように）
-- 関連ファイル: `ShareWatermark.kt` / `GalleryScreen.kt`
+詳細な申請手順は `docs/fdroid.md`。
 
-### 実装済み: 山岡家公式アプリへの導線
-
-- メニューボタン（メイン画面「山岡家公式」・チェックイン後）が公式アプリ（`li.yapp.appCC40B910`）を起動。未インストール時は公式メニューページへフォールバック
-- Information ページにも公式サイト・公式アプリ・GitHub へのリンクを追加
-- 関連ファイル: `AppUtils.kt` / `InformationPage.kt`
-
-### 実装済み: Information ページの刷新
-
-- アプリアイコン・バージョン表示のヒーローカード、主な機能、権限の説明、リンク（GitHub / 公式サイト / 公式アプリ）、このアプリについて のセクション構成に刷新
-
-### 修正: コントラストと細かな不具合
-
-- ギャラリー・Information のルートを `Surface` でラップし、アイコン（戻る矢印など）が `LocalContentColor` の黒のままで背景に溶ける問題を修正
-- 距離トラッカー通知とアップデート通知の通知 ID 衝突（どちらも 1002）を修正（アップデート通知は 1003）
-- 非推奨アイコン `Icons.Filled.ExitToApp` → `Icons.AutoMirrored.Filled.ExitToApp` に置換
-- スタンプラリー画面の無処理の LaunchedEffect を削除
+- 配布経路ごとにプロダクトフレーバーを追加（`app/build.gradle.kts`）
+  - `github` — GitHub Releases 配布用。アプリ内アップデートあり、`REQUEST_INSTALL_PACKAGES` あり
+  - `foss` — F-Droid 用。アプリ内アップデートなし、`REQUEST_INSTALL_PACKAGES` なし
+- `BuildConfig.SELF_UPDATE_ENABLED` で切り替え。`foss` では `UpdateChecker` / `UpdateCheckWorker` / 起動時の自動チェックを無効化し、設定画面には「F-Droid から更新」カードを表示
+- `REQUEST_INSTALL_PACKAGES` は `app/src/github/AndroidManifest.xml` にのみ宣言
+- フォントのライセンス全文を `app/src/main/assets/licenses/` に同梱（IPA-1.0 / OFL-1.1 / MIT）。素材一覧は `NOTICE.md`
+- 店舗データは ODbL 1.0。F-Droid 的には問題ないが、出典表記がアプリ内にあることを維持する
+- `fastlane/metadata/android/{en-US,ja-JP}/images/phoneScreenshots/` にスクリーンショットを追加（F-Droid が読み取る）
+- **未解決**: ラーメン写真（Photo by Sagara）の再配布ライセンスが未明文化。F-Droid 提出前に許諾取得・差し替えのいずれかが必要
+- F-Droid は独自の鍵で再署名するため、GitHub 版とは相互に上書きインストール不可
 
 ## ビルド環境の注意点
 
@@ -158,14 +138,15 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
   $env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"
   $env:JAVA_TOOL_OPTIONS = "-Dfile.encoding=UTF-8"
   $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-  .\gradlew.bat --no-daemon :app:installDebug
+  .\gradlew.bat --no-daemon :app:installGithubDebug
   ```
+- ビルドは配布経路ごとのフレーバーに分かれています（`github` = アプリ内アップデートあり / `foss` = F-Droid 向け）。デバッグは `installGithubDebug`、F-Droid 相当は `assembleFossRelease`、GitHub 配布用は `assembleGithubRelease`
 - プロジェクトパスに日本語（`開発`）が含まれているため、`-Dfile.encoding=UTF-8` を指定しないと Kotlin コンパイルでパス解決に失敗することがあります
 - **ユニットテストは日本語パスのままだと全件失敗します**（`sun.jnu.encoding=MS932` のため Gradle のテストワーカーがクラスを解決できず `ClassNotFoundException`）。ASCII パス経由で実行してください:
   ```powershell
   subst Y: "C:\Users\user\開発\yamaokaya"
   cd Y:\
-  .\gradlew.bat --no-daemon :app:testDebugUnitTest
+  .\gradlew.bat --no-daemon :app:testFossDebugUnitTest
   ```
 
 ### ワイヤレスデバッグ
@@ -176,47 +157,54 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
   $adb = "C:\Users\user\AppData\Local\Android\Sdk\platform-tools\adb.exe"
   & $adb connect adb-ZY32MCV2Q7-SZtdPX._adb-tls-connect._tcp
   ```
-- 繋がらないときは `& $adb mdns services` で `_adb-tls-connect._tcp` のポートを確認し、`& $adb connect 192.168.11.8:<ポート>` で接続する（ポートはトグルや再起動で変わる）
+- 繋がらないときは `& $adb mdns services` で `_adb-tls-connect._tcp` のポートを確認し、`& $adb connect 192.168.11.8:<ポート>` で接続する
 - adb は mDNS でデバイスを見つけても自動再接続しないため、上記 `adb connect` が必要
 - USB とワイヤレスが同時に見えると `more than one device` になるので、`& $adb -s <serial>` か `$env:ANDROID_SERIAL` で指定する
-- 新規ペアリングはスマホ側「ワイヤレスデバッグ → ペア設定コードによるデバイスのペア設定」を開き、`& $adb pair <IP>:<ペアリングポート> <6桁コード>` を実行
 
 ## 主要ファイル構成
 
 ### Android アプリ
 
 - `MainActivity.kt` — エントリポイント、SplashScreen、テーマ適用
-- `AppTheme.kt` — `ThemeMode` ごとのカラースキーム、`FontMode` ごとのタイポグラフィ、`YamaokayaTheme`
-- `FontMode.kt` — フォント定義（Smart Font UI / 丸ゴシック）と保存キー
-- `ThemeMode.kt` — テーマ定義（ダーク / ライト / 山岡家）と保存キー
-- `Color.kt` — 各テーマのカラートークン
-- `YamaokayaScreen.kt` — メイン画面、位置情報取得、各種画面遷移、アップデート自動チェック
-- `YamaokayaViewModel.kt` — 位置情報・方位・設定の ViewModel
-- `YamaokayaFinder.kt` — 店舗データ（198店舗）と最寄り店舗計算
-- `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面（表示 / 通知と位置情報 / データの引き継ぎ / アプリ / サポートの 5 セクション）と `AppSettings` の永続化
-- `StampRallyScreen.kt` / `StampRepository.kt` — スタンプラリー機能
-- `GalleryScreen.kt` / `PhotoRepository.kt` — 訪問写真ギャラリー
-- `CameraScreen.kt` — CameraX によるアプリ内カメラ
-- `UpdateChecker.kt` — GitHub Releases API 経由で最新 APK を確認・ダウンロード・インストール
-- `UpdateFlow.kt` — アップデートダイアログとインストールフローの共通化 UI
+- `MainScreen.kt` — メイン画面（タイトルアニメーション、方角表示、近い店舗リスト、アップデート自動チェック）
+- `MainViewModel.kt` — 位置情報・方位・設定・店舗検索の ViewModel
+- `ShopFinder.kt` — 同梱 TSV の読み込みと最寄り店舗計算
+- `AppTheme.kt` — `ThemeMode` ごとのカラースキーム、`FontMode` ごとのタイポグラフィ、`RamenTheme`
+- `FontMode.kt` / `ThemeMode.kt` / `Color.kt` — フォント・テーマ定義とカラートークン
+- `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面（表示 / 通知と位置情報 / データの引き継ぎ / アプリ / サポート の 5 セクション）と `AppSettings` の永続化
+- `BackupManager.kt` / `BackupSection.kt` — 設定のバックアップ書き出し・読み込み
+- `WidgetProviders.kt` — 3 種類のホーム画面ウィジェット（標準 / コンパクト / ミニマル）と共通更新処理 `WidgetUpdater`
+- `UpdateChecker.kt` / `UpdateFlow.kt` / `UpdateCheckWorker.kt` — アプリ内アップデートと定期通知
 - `NotificationUtils.kt` / `DistanceTrackerService.kt` — 接近通知・距離トラッカー
-- `YamaokayaWidgetProvider.kt` — 3 種類のホーム画面ウィジェット（標準 / コンパクト / ミニマル）と共通更新処理 `WidgetUpdater`
+- `InformationPage.kt` — Information ページ
+- `LocationUtils.kt` — 距離・方位計算、位置情報と方位センサーの購読
+- `AppUtils.kt` — バージョン取得、Custom Tabs、リポジトリ URL
+- `Models.kt` — `Coordinates` / `RegisteredShop` / `ShopInfo`
 
 ### テスト
 
-- `app/src/test/java/win/haya/doko/` — Robolectric ベースのユニットテスト（`YamaokayaFinderTest` / `StampRepositoryTest` / `SettingsRepositoryTest` / `LocationUtilsTest` / `BackupManagerTest`）
-- `WidgetScreenshotTest` — ウィジェット各レイアウト（標準 / コンパクト / ミニマル）を `RemoteViews.apply()` で描画して PNG 出力（`@GraphicsMode(NATIVE)` + `unitTests.isIncludeAndroidResources = true` が必要）
+- `app/src/test/java/win/haya/doko/` — Robolectric ベースのユニットテスト
+  - `ShopFinderTest` — TSV のパース、最寄り検索、同梱データの網羅性（主要都市の近くに店舗がある）
+  - `BackupManagerTest` / `SettingsRepositoryTest` / `LocationUtilsTest`
+  - `UpdateCheckWorkerTest` / `UpdateNotificationTest`
+  - `WidgetScreenshotTest` — ウィジェット各レイアウト（標準 / コンパクト / ミニマル）を `RemoteViews.apply()` で描画して PNG 出力（`@GraphicsMode(NATIVE)` + `unitTests.isIncludeAndroidResources = true` が必要）
+
+### データ・スクリプト
+
+- `tools/fetch_osm_ramen.py` — OSM からの店舗データ抽出・TSV 生成
+- `tools/curated/yamaokaya.tsv` — 手動キュレーションした旧・山岡家 199 店舗
+- `app/src/main/assets/ramen_shops.tsv` — 同梱店舗データ（生成物）
 
 ### Web
 
-- `web/` — PWA 版（Cloudflare Pages 向け）。`web/shops.json` はアプリと同じ店舗データ
+- `web/` — PWA 版（Cloudflare Pages 向け）。**未更新**：`web/shops.json` は旧・山岡家データのまま
 
 ## README の運用
 
 - `README.md` は**バージョン番号・リリース固有の情報を含めない**、純粋なアプリ紹介として保つ
-- 機能の追加・変更・削除を行ったときは、README の「主な機能」「必要な権限」「対応環境」「技術スタック」を同じ変更内で更新する
+- 機能の追加・変更・削除を行ったときは、README の「主な機能」「必要な権限」「対応環境」「技術スタック」「店舗データ」を同じ変更内で更新する
 - 画面構成やデザインを変えたときは `docs/screenshots/` のスクリーンショットも撮り直す
-  - 撮影対象: メイン画面 / 設定画面 / スタンプラリー / 写真ギャラリー
+  - 撮影対象: メイン画面 / 設定画面
   - 端末の実画面を `adb exec-out screencap -p` で取得し、README 用に幅 540px 程度へ縮小して保存する
 - リリースノートや変更履歴は README ではなく GitHub Releases に書く
 
@@ -230,42 +218,40 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - 実際の値はリポジトリ外の `C:\Users\user\.yamaokaya\keystore.properties` に保存済み（keystore: `release.keystore`、alias: `yamaokaya`）
 - `.gitignore` で `*.jks`, `*.crt`, `app/release/` は無視されています
 
-### リリース手順（例: V.beta3.1.1）
+### リリース手順（例: V.beta4.0）
 
-1. `app/build.gradle.kts` の `versionCode` / `versionName` を更新（`V.beta3.1.1` / `7`）
-2. 署名用の環境変数を設定して `:app:assembleRelease` を実行（出力: `app/build/outputs/apk/release/app-release.apk`）
-3. GitHub Release を作成（タグ `V.beta3.1.1`、アセット名 `Yamaokaya_beta3.1.1.apk`）
+1. `app/build.gradle.kts` の `versionCode` / `versionName` を更新（例: `V.beta4.0` / `10`）
+2. 署名用の環境変数を設定して `:app:assembleGithubRelease` を実行（出力: `app/build/outputs/apk/github/release/app-github-release.apk`）
+3. GitHub Release を作成（タグ `V.beta4.0`、アセット名 `Ramen_beta4.0.apk`）
 4. **必ず通常リリースとして公開する**（prerelease / draft は `/releases/latest` から見えず、アプリ内アップデートが反応しない）
-5. アプリ内アップデートが動くのは、公開 APK がインストール済みアプリと同じ鍵で署名されている場合のみ（旧鍵の V.beta2.0 以前からは更新不可）
+5. アプリ内アップデートが動くのは、公開 APK がインストール済みアプリと同じ鍵で署名されている場合のみ
 6. README の機能一覧・スクリーンショットが最新の実装と一致しているか確認する
+7. F-Droid にも収録されている場合、タグを push すれば自動で取り込まれる（`docs/fdroid.md` 参照）
 
-- 過去のリリース命名: V.beta1.0 Syoyu / V.beta1.1 Miso / V.beta1.2 Shio / V.beta2.0 Karamiso / V.beta3.0 Tokusei Miso / V.beta3.1 / V.beta3.1.1（V.beta3.2 / V.beta3.2.1 は取り下げ済み）
+- 過去のリリース命名: V.beta1.0 Syoyu / V.beta1.1 Miso / V.beta1.2 Shio / V.beta2.0 Karamiso / V.beta3.0 Tokusei Miso / V.beta3.1 / V.beta3.1.1 / V.beta3.2 / V.beta3.3（V.beta3.2 系は取り下げ済み）
 - `gh` CLI は未インストール。GitHub API を叩く場合は Windows 資格情報マネージャーのトークンを使用（`"protocol=https\`nhost=github.com\`n" | git credential fill`）
 
 ## 既知の課題・次のステップ候補
 
-- [x] デバッグ APK の実機インストール
-- [x] アプリ内アップデートの実機動作確認
-- [x] テーマ切り替えの実機確認（3テーマ + 再起動後の復元）
-- [x] データの引き継ぎ（バックアップ書き出し／読み込み）機能の実装
-- [x] バックアップ読み込みの堅牢化（パストラバーサル拒否、サイズ上限、値の検証、置き換え時の原子的入れ替え）
-- [x] V.beta3.1 としてリリース（versionCode 4、同一署名）
-- [x] ウィジェットのバリエーション追加（コンパクト / ミニマル）
-- [x] V.beta3.2 / V.beta3.2.1（Liquid Glass・新デザイン）の取り下げと V.beta3.1.1 への収束
-- [x] アップデート通知（WorkManager による定期チェック・通知）
-- [x] 最終アップデート確認日時の保存（起動時自動チェックを6時間間隔に間引き）
-- [x] V.beta3.2 としてリリース（versionCode 8、同一署名）
+- [x] OSM 由来の店舗データ同梱（全国 15,000 店舗以上）とパイプライン整備
+- [x] スタンプラリー / 写真ギャラリー / カメラ / Instagram 共有の削除
+- [x] テーマ・ウィジェット・リソースの改名（山岡家 → レッド / Ramen）
+- [x] fastlane メタデータ（`title.txt` / `short_description.txt` / `full_description.txt` / `changelogs/10.txt`）の Ramen is Doko? 向け更新
+- [ ] **スクリーンショットの撮り直し**（`docs/screenshots/main.png` / `settings.png`、`fastlane/.../phoneScreenshots/1-2.png` は旧「Yamaokaya is」表示のまま。`docs/screenshots/stamp-rally.png` / `gallery.png` は削除済み。fastlane の未追跡ファイル `3.png` / `4.png` も削除済み画面なので、撮り直し後に整理する）
+- [ ] デバッグ APK は署名が異なるため実機の既存アプリに上書きできない（スクリーンショット撮影時は要アンインストールの確認）
+- [ ] Web 版（`web/`）の店舗データと名称の更新
+- [ ] ラーメン画像（Photo by Sagara）の再配布ライセンス確定（F-Droid 提出の必須条件）
+- [ ] fdroiddata へのマージリクエスト作成（`docs/fdroid.md` の手順、GitLab アカウントが必要）
 - [ ] ウィジェット 3 種類の実機確認（配置・サイズ変化・更新）
-- [ ] 「このバージョンをスキップ」機能の追加（毎回ダイアログが出るのを防ぐ）
-- [ ] 山岡家テーマの見出し赤色のコントラスト改善（必要なら `primaryLight` / `primaryYamaokaya` を明るめに調整）
-- [ ] ホーム画面ウィジェットをテーマ配色に追従させるか検討
-- [ ] Web 側と Android 側のバージョン管理・リリースフローの整理
-- [ ] バックアップ機能の実機動作確認（書き出し・読み込み・共有・置き換えの一連の流れ）
+- [ ] 「このバージョンをスキップ」機能の追加
+- [ ] レッドテーマの見出し赤色のコントラスト改善
+- [ ] 店舗データのフィールド拡張（都道府県・営業時間など）と絞り込み UI
+- [ ] バックアップ機能の実機動作確認（設定の書き出し・読み込み・共有）
 
 ## ユーザー情報
 
 - GitHub: `koba9813`
-- ローカル Git ユーザー: `koba9813` / `Hayahitokoba@gmail.com`
+- ローカル Git ユーザー: `koba9813` / Hayahitokoba@gmail.com
 
 ## 備考
 

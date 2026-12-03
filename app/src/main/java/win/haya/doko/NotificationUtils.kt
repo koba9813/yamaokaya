@@ -24,10 +24,10 @@ internal fun createKokoNotificationChannel(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         val channel = NotificationChannel(
             NOTIFICATION_CHANNEL_ID,
-            "山岡家接近通知",
+            "ラーメン店接近通知",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "山岡家の50m以内に入ったときに通知します"
+            description = "最寄りのラーメン店の50m以内に入ったときに通知します"
         }
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(channel)
@@ -63,7 +63,7 @@ internal fun sendUpdateNotification(context: Context, versionName: String) {
 
     val notification = NotificationCompat.Builder(context, UPDATE_NOTIFICATION_CHANNEL_ID)
         .setSmallIcon(R.drawable.icon)
-        .setContentTitle("Yamaokaya is Doko?")
+        .setContentTitle("Ramen is Doko?")
         .setContentText("新しいバージョン $versionName が利用できます")
         .setStyle(
             NotificationCompat.BigTextStyle().bigText(
@@ -91,8 +91,8 @@ internal fun sendKokoNotification(context: Context) {
 
     val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
         .setSmallIcon(R.drawable.icon)
-        .setContentTitle("Yamaokaya is Koko!!!")
-        .setContentText("山岡家の50m以内に入りました！")
+        .setContentTitle("Ramen is Koko!!!")
+        .setContentText("ラーメン店の50m以内に入りました！")
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setContentIntent(pendingIntent)
         .setAutoCancel(true)

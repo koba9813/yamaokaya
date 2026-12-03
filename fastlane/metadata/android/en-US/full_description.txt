@@ -1,16 +1,24 @@
-Yamaokaya is Doko? is a free and open-source Android app that shows the distance and direction from your current location to the nearest Yamaokaya ramen shop.
+Ramen is Doko? is a free and open-source Android app that shows the distance and direction from your current location to the nearest ramen shop.
 
 Features:
-- Real-time distance and bearing to the nearest store
-- A ramen image in the center points toward the store
-- Persistent notification with the nearest store distance (background location)
-- Special effects and notification when you get within 50 m
-- Stamp rally / check-in history
-- Share your distance to the store
+- Real-time distance and bearing to the nearest shop
+- A ramen image in the center points toward the shop
+- A list of the five closest shops around you
+- The display changes to "Ramen is Koko" within 50 m of a shop
+- Persistent notification with the nearest shop distance (background location)
+- Home screen widgets (standard / compact / minimal)
+- Three themes (dark / light / red) and two fonts
+
+What you get:
+- Over 15,000 ramen shops in Japan bundled offline (derived from OpenStreetMap)
+- No Google Play Services required
+- No ads or analytics. Your location never leaves the device
+- Theme and notification settings can be moved to another device as a ZIP file
 
 Notes:
-- Only stores registered inside the app are searchable
-- Search radius is 100 km
+- Shop data depends on OpenStreetMap coverage; unregistered shops are not shown
+- Distances are straight-line, not driving distance or travel time
 - "Allow all the time" location permission is required for background notifications
 - A notification is shown continuously while the distance tracker is running
-- This is an unofficial fan app and is not affiliated with Yamaokaya
+- This is an unofficial app and is not affiliated with any restaurant chain
+- Shop data: © OpenStreetMap contributors (ODbL 1.0)

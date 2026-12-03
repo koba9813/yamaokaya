@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 620" role="img" aria-labelledby="title desc">
+  <title id="title">ホーム画面に追加を確定</title>
+  <desc id="desc">ホーム画面に追加の画面で右上の追加をタップする操作イメージ</desc>
+  <rect width="360" height="620" rx="28" fill="#eef0f4"/>
+  <rect x="25" y="8" width="310" height="604" rx="47" fill="#242326"/>
+  <rect x="34" y="17" width="292" height="586" rx="38" fill="#f6f6f8"/>
+  <rect x="139" y="21" width="82" height="21" rx="11" fill="#242326"/>
+  <text x="57" y="53" fill="#18181a" font-family="Arial,sans-serif" font-size="13" font-weight="700">9:41</text>
+  <g fill="#18181a"><rect x="265" y="43" width="3" height="7" rx="1"/><rect x="270" y="40" width="3" height="10" rx="1"/><rect x="275" y="37" width="3" height="13" rx="1"/><path d="M284 42q8-8 16 0l-8 9z"/><rect x="304" y="39" width="13" height="11" rx="2"/><rect x="317" y="42" width="2" height="5" rx="1"/></g>
+  <rect x="35" y="66" width="290" height="526" rx="22" fill="#f8f8fa"/>
+  <text x="57" y="101" fill="#2877d5" font-family="Arial,sans-serif" font-size="12">キャンセル</text>
+  <text x="180" y="101" fill="#1d1d1f" font-family="Arial,sans-serif" font-size="13" font-weight="700" text-anchor="middle">ホーム画面に追加</text>
+  <rect x="252" y="79" width="56" height="34" rx="17" fill="#fff3ef" stroke="#c62828" stroke-width="2.5"/>
+  <text x="280" y="101" fill="#a51f25" font-family="Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle">追加</text>
+  <rect x="145" y="164" width="70" height="70" rx="17" fill="#fff" stroke="#e7e4e2"/>
+  <image href="../icon.png" x="150" y="169" width="60" height="60" preserveAspectRatio="xMidYMid slice"/>
+  <text x="180" y="257" fill="#1d1d1f" font-family="Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle">Yamaokaya</text>
+  <rect x="61" y="278" width="238" height="42" rx="11" fill="#fff" stroke="#e1e1e5"/>
+  <text x="75" y="304" fill="#777" font-family="Arial,sans-serif" font-size="10">名前</text>
+  <text x="114" y="304" fill="#202024" font-family="Arial,sans-serif" font-size="12">Yamaokaya</text>
+  <text x="180" y="354" fill="#777" font-family="Arial,sans-serif" font-size="10" text-anchor="middle">ホーム画面にアイコンが追加されます</text>
+  <rect x="68" y="388" width="224" height="2" fill="#e5e5e8"/>
+  <text x="180" y="425" fill="#555" font-family="Arial,sans-serif" font-size="10" text-anchor="middle">名前を確認したら、右上の「追加」をタップ</text>
+  <circle cx="280" cy="96" r="30" fill="none" stroke="#c62828" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.55"/>
+  <path d="M270 132c-10 18-26 29-45 33" fill="none" stroke="#c62828" stroke-width="2" stroke-linecap="round"/>
+  <path d="m221 160 4 5-7 1" fill="none" stroke="#c62828" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="137" y="583" width="86" height="4" rx="2" fill="#242326"/>
+</svg>

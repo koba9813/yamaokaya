@@ -101,8 +101,16 @@ internal fun UpdateFlow(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = onDismiss) {
-                        Text("キャンセル")
+                    Column {
+                        TextButton(onClick = {
+                            UpdateCheckWorker.skipVersion(context, state.release.versionName)
+                            onDismiss()
+                        }) {
+                            Text("このバージョンをスキップ")
+                        }
+                        TextButton(onClick = onDismiss) {
+                            Text("キャンセル")
+                        }
                     }
                 },
                 modifier = modifier
@@ -153,11 +161,25 @@ internal fun UpdateFlow(
     }
 }
 
-internal suspend fun checkForUpdate(context: Context): UpdateFlowState {
+/**
+ * 最新版を確認する。
+ *
+ * @param respectSkip 自動チェックでは true。スキップ済みのバージョンは表示しない。
+ *   設定画面から明示的に確認したときは false にして、スキップ中でも結果を返す
+ *   （何も表示されないと押しても無反応に見えるため）。
+ */
+internal suspend fun checkForUpdate(
+    context: Context,
+    respectSkip: Boolean = true
+): UpdateFlowState {
     return try {
         val release = UpdateChecker.checkForUpdate(context)
         if (release != null) {
-            UpdateFlowState.Available(release)
+            if (respectSkip && UpdateCheckWorker.isVersionSkipped(context, release.versionName)) {
+                UpdateFlowState.Hidden
+            } else {
+                UpdateFlowState.Available(release)
+            }
         } else {
             UpdateFlowState.UpToDate
         }

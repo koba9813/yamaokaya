@@ -1,13 +1,11 @@
 package win.haya.doko
 
-import java.io.File
-
 data class Coordinates(val lat: Double, val lon: Double)
 
+/** 同梱データに含まれる 1 店舗分の静的データ。 */
 data class RegisteredShop(
     val coordinates: Coordinates,
-    val name: String,
-    val prefecture: String
+    val name: String
 )
 
 data class ShopInfo(
@@ -15,10 +13,4 @@ data class ShopInfo(
     val coordinates: Coordinates,
     val distanceMeters: Float,
     val bearingDegrees: Double
-)
-
-data class PhotoEntry(
-    val shopName: String,
-    val file: File,
-    val timestampMillis: Long
 )

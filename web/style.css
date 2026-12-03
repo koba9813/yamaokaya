@@ -196,14 +196,55 @@ body {
 .distance-display {
     font-size: 45px;
     font-weight: 900; /* ExtraBold */
-    margin-bottom: 16px;
+    margin-bottom: 8px;
+}
+
+.shop-summary {
+    margin-bottom: 4px;
+    padding: 0 12px;
+}
+
+.shop-name {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.shop-prefecture {
+    margin-top: 2px;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 13px;
+}
+
+.map-button {
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 100px;
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.map-button:active {
+    opacity: 0.8;
+}
+
+.map-button:focus-visible {
+    outline: 3px solid var(--md-sys-color-primary-container);
+    outline-offset: 3px;
 }
 
 .image-wrapper {
-    margin: 16px 0;
-    position: relative;
-    width: 280px;
-    height: 280px;
+    margin: 8px 0 16px;
+    width: min(280px, 36vh);
+    height: min(280px, 36vh);
 }
 
 #direction-image {
@@ -211,19 +252,7 @@ body {
     height: 100%;
     object-fit: contain;
     /* transition: transform 0.1s linear; */ /* Smoothness handled by JS RAf */
-    cursor: pointer;
     will-change: transform;
-}
-
-.image-hint {
-    position: absolute;
-    bottom: -20px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 12px;
-    color: var(--md-sys-color-on-surface-variant);
-    opacity: 0.7;
-    white-space: nowrap;
 }
 
 /* Footer */
@@ -284,6 +313,16 @@ body {
 
 .overlay-content p {
     margin-bottom: 12px;
+}
+
+.install-guide-link {
+    display: inline-block;
+    margin-top: 16px;
+    color: var(--md-sys-color-primary);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 #action-buttons-container {

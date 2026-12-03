@@ -11,7 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
 
-    /** アップデート通知から起動されたときに増える。YamaokayaScreen が即座にアップデート確認を行う。 */
+    /** アップデート通知から起動されたときに増える。MainScreen が即座にアップデート確認を行う。 */
     private val updateCheckRequest = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,21 +19,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         createKokoNotificationChannel(this)
-        createUpdateNotificationChannel(this)
+        if (BuildConfig.SELF_UPDATE_ENABLED) {
+            createUpdateNotificationChannel(this)
+        }
         UpdateCheckWorker.schedule(this)
 
         handleUpdateCheckIntent(intent)
 
         setContent {
-            val viewModel: YamaokayaViewModel = viewModel()
+            val viewModel: MainViewModel = viewModel()
             val appSettings by viewModel.appSettings
             val updateCheckRequestValue by updateCheckRequest
 
-            YamaokayaTheme(
+            RamenTheme(
                 themeMode = appSettings.themeMode,
                 fontMode = appSettings.fontMode
             ) {
-                YamaokayaScreen(
+                MainScreen(
                     viewModel = viewModel,
                     updateCheckRequest = updateCheckRequestValue
                 )

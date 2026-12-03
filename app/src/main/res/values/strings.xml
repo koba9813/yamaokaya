@@ -1,8 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Yamaokaya is Doko?</string>
+    <string name="app_name">Ramen is Doko?</string>
     <string name="launcher_name">Doko?</string>
     <string name="widget_no_location">位置情報を取得中</string>
-    <string name="widget_no_shop">近くに山岡家がありません</string>
+    <string name="widget_no_shop">近くにラーメン店がありません</string>
     <string name="widget_locating">現在地を特定中</string>
     <string name="widget_permission_needed">位置情報の許可が必要です</string>
     <string name="widget_route">ルート</string>
@@ -10,6 +11,6 @@
     <string name="widget_compact_name">コンパクト</string>
     <string name="widget_minimal_name">ミニマル</string>
     <string name="widget_standard_name">標準（サイズで変化）</string>
-    <string name="widget_compact_description">最寄りの山岡家を 1 行でコンパクトに表示</string>
-    <string name="widget_minimal_description">最寄りの山岡家までの距離を大きく表示</string>
+    <string name="widget_compact_description">最寄りのラーメン店を 1 行でコンパクトに表示</string>
+    <string name="widget_minimal_description">最寄りのラーメン店までの距離を大きく表示</string>
 </resources>

@@ -20,6 +20,7 @@ internal class UpdateCheckWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return Result.success()
         return try {
             val release = UpdateChecker.checkForUpdate(applicationContext)
             if (release != null) {
@@ -42,6 +43,50 @@ internal class UpdateCheckWorker(
         private const val PREFS_UPDATE_NOTIFY = "update_notify"
         private const val KEY_LAST_NOTIFIED_VERSION = "last_notified_version"
         private const val KEY_LAST_AUTO_CHECK = "last_auto_check"
+        private const val KEY_SKIPPED_VERSION = "skipped_version"
+        private const val KEY_SKIPPED_TIMESTAMP = "skipped_timestamp"
+
+        /** スキップの有効期限（7日間）。 */
+        private const val SKIP_DURATION_MS = 7L * 24 * 60 * 60 * 1000
+
+        /**
+         * このバージョンをスキップ済みかどうか（7日以内なら有効）。
+         *
+         * @param now 現在時刻。テストから期限切れを再現できるようにしている。
+         */
+        fun isVersionSkipped(
+            context: Context,
+            versionName: String,
+            now: Long = System.currentTimeMillis()
+        ): Boolean {
+            val prefs = context.getSharedPreferences(PREFS_UPDATE_NOTIFY, Context.MODE_PRIVATE)
+            if (prefs.getString(KEY_SKIPPED_VERSION, null) != versionName) return false
+            val skippedAt = prefs.getLong(KEY_SKIPPED_TIMESTAMP, 0L)
+            // 7日経過したらスキップをリセット。通知済みフラグも戻して、
+            // 期限切れ後は同じバージョンでも改めて案内できるようにする。
+            if (now - skippedAt > SKIP_DURATION_MS) {
+                prefs.edit()
+                    .remove(KEY_SKIPPED_VERSION)
+                    .remove(KEY_SKIPPED_TIMESTAMP)
+                    .remove(KEY_LAST_NOTIFIED_VERSION)
+                    .apply()
+                return false
+            }
+            return true
+        }
+
+        /** このバージョンをスキップ済みとして記録する（7日間有効）。 */
+        fun skipVersion(
+            context: Context,
+            versionName: String,
+            now: Long = System.currentTimeMillis()
+        ) {
+            context.getSharedPreferences(PREFS_UPDATE_NOTIFY, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_SKIPPED_VERSION, versionName)
+                .putLong(KEY_SKIPPED_TIMESTAMP, now)
+                .apply()
+        }
 
         /** 起動時の自動チェックを行う最小間隔（GitHub API を叩きすぎないようにする）。 */
         private const val AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
@@ -63,6 +108,11 @@ internal class UpdateCheckWorker(
 
         /** アップデートの定期確認を開始する（すでにスケジュール済みなら何もしない）。 */
         fun schedule(context: Context) {
+            if (!BuildConfig.SELF_UPDATE_ENABLED) {
+                // F-Droid 版ではアップデート確認そのものを行わない
+                WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+                return
+            }
             val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(
                 UPDATE_INTERVAL_HOURS, TimeUnit.HOURS
             ).build()
@@ -88,6 +138,8 @@ internal class UpdateCheckWorker(
         private fun maybeNotifyUpdate(context: Context, versionName: String) {
             val prefs = context.getSharedPreferences(PREFS_UPDATE_NOTIFY, Context.MODE_PRIVATE)
             if (prefs.getString(KEY_LAST_NOTIFIED_VERSION, null) == versionName) return
+            // スキップ済みのバージョンは通知しない（7日間有効、期限切れは isVersionSkipped 内でリセット）
+            if (isVersionSkipped(context, versionName)) return
             sendUpdateNotification(context, versionName)
             prefs.edit().putString(KEY_LAST_NOTIFIED_VERSION, versionName).apply()
         }

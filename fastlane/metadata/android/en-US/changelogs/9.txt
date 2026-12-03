@@ -1,0 +1,4 @@
+V.beta3.3
+- Added an F-Droid build without the in-app APK updater
+- Updates for the F-Droid build are handled by F-Droid
+- Bundled font licenses are now included

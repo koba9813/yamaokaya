@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#FFFFF8F7</color>
-    <color name="widget_background_color">#FFF2EDEC</color>
+
+    <!-- ウィジェット（ライトテーマ） -->
+    <color name="widget_bg_start">#FFFFFFFF</color>
+    <color name="widget_bg_end">#FFF5F0EF</color>
     <color name="widget_text_primary">#FF1C1B1B</color>
     <color name="widget_text_secondary">#FF797675</color>
-    <color name="widget_accent">#FFB3261E</color>
+    <color name="widget_accent">#FFD71920</color>
+    <color name="widget_card_bg">#FFFFFFFF</color>
 </resources>

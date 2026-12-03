@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 620" role="img" aria-labelledby="title desc">
+  <title id="title">Safariの共有ボタン</title>
+  <desc id="desc">Web版をSafariで開き、画面下部にある共有ボタンをタップする操作イメージ</desc>
+  <rect width="360" height="620" rx="28" fill="#eef0f4"/>
+  <rect x="25" y="8" width="310" height="604" rx="47" fill="#242326"/>
+  <rect x="34" y="17" width="292" height="586" rx="38" fill="#fff"/>
+  <rect x="139" y="21" width="82" height="21" rx="11" fill="#242326"/>
+  <text x="57" y="53" fill="#18181a" font-family="Arial,sans-serif" font-size="13" font-weight="700">9:41</text>
+  <g fill="#18181a">
+    <rect x="265" y="43" width="3" height="7" rx="1"/><rect x="270" y="40" width="3" height="10" rx="1"/><rect x="275" y="37" width="3" height="13" rx="1"/>
+    <path d="M284 42q8-8 16 0l-8 9z"/><rect x="304" y="39" width="13" height="11" rx="2"/><rect x="317" y="42" width="2" height="5" rx="1"/>
+  </g>
+  <text x="180" y="86" fill="#2b2928" font-family="Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle">Yamaokaya is Doko?</text>
+  <text x="180" y="126" fill="#211e1d" font-family="Arial,sans-serif" font-size="14" font-weight="700" text-anchor="middle">最寄りの山岡家まで</text>
+  <text x="180" y="174" fill="#211e1d" font-family="Arial,sans-serif" font-size="39" font-weight="800" text-anchor="middle">8.42 <tspan font-size="18">km</tspan></text>
+  <circle cx="180" cy="287" r="83" fill="#faf4ef"/>
+  <image href="../yamaokaya.png" x="112" y="219" width="136" height="136" preserveAspectRatio="xMidYMid meet"/>
+  <text x="180" y="392" fill="#4d4642" font-family="Arial,sans-serif" font-size="13" font-weight="700" text-anchor="middle">山岡家 ○○店 · 東京都</text>
+  <rect x="86" y="413" width="188" height="38" rx="19" fill="#c62828"/>
+  <text x="180" y="437" fill="#fff" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle">Google マップでルートを見る</text>
+  <rect x="35" y="473" width="290" height="119" fill="#f8f8fa"/>
+  <line x1="35" y1="473" x2="325" y2="473" stroke="#e6e6e9"/>
+  <circle cx="91" cy="514" r="20" fill="#e8ebf1"/>
+  <path d="M95 514h-9m0 0 4-4m-4 4 4 4M87 505h15a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H87a3 3 0 0 1-3-3v-12a3 3 0 0 1 3-3z" fill="none" stroke="#536070" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="91" y="549" fill="#30343a" font-family="Arial,sans-serif" font-size="9" text-anchor="middle">戻る</text>
+  <rect x="148" y="485" width="64" height="61" rx="13" fill="#fff0ec" stroke="#c62828" stroke-width="2.5"/>
+  <path d="M174 519v-18h13v18m-10-12 3-3 3 3m-10 11h11" fill="none" stroke="#c62828" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="180" y="539" fill="#a51f25" font-family="Arial,sans-serif" font-size="8" font-weight="700" text-anchor="middle">共有</text>
+  <circle cx="269" cy="514" r="20" fill="#e8ebf1"/>
+  <path d="M263 505h12v17h-12zM266 502h12v17" fill="none" stroke="#536070" stroke-width="1.6" stroke-linejoin="round"/>
+  <text x="269" y="549" fill="#30343a" font-family="Arial,sans-serif" font-size="9" text-anchor="middle">タブ</text>
+  <rect x="137" y="581" width="86" height="4" rx="2" fill="#242326"/>
+</svg>

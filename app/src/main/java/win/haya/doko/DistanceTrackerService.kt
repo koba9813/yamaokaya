@@ -41,6 +41,8 @@ class DistanceTrackerService : Service() {
             buildTrackerNotification("位置情報を取得中...")
         )
         setTrackerRunningFlag(this, true)
+        // 店舗データは重いので、サービス単体で起動された場合にも備えてここで読み込む。
+        Thread { ShopFinder.load(applicationContext) }.start()
         startLocationTracking()
         return START_STICKY
     }
@@ -70,7 +72,7 @@ class DistanceTrackerService : Service() {
 
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                val nearest = YamaokayaFinder.findNearest(
+                val nearest = ShopFinder.findNearest(
                     Coordinates(location.latitude, location.longitude)
                 )
                 NotificationManagerCompat.from(this@DistanceTrackerService).notify(
@@ -134,10 +136,10 @@ class DistanceTrackerService : Service() {
 
         val channel = NotificationChannel(
             DISTANCE_TRACKER_CHANNEL_ID,
-            "山岡家距離トラッカー",
+            "ラーメン店までの距離",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "最寄り山岡家までの距離をリアルタイム表示します"
+            description = "最寄りのラーメン店までの距離をリアルタイム表示します"
         }
 
         getSystemService(NotificationManager::class.java)

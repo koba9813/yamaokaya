@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GitHub 配布版のみ、アプリ内アップデート（APK のダウンロードとインストール）に必要な
+  REQUEST_INSTALL_PACKAGES を宣言する。F-Droid 版（foss）では宣言しない。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+</manifest>

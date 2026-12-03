@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.YamaokayaIsDoko" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.RamenIsDoko" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.YamaokayaSplash" parent="Theme.SplashScreen">
+    <style name="Theme.RamenSplash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/icon</item>
-        <item name="postSplashScreenTheme">@style/Theme.YamaokayaIsDoko</item>
+        <item name="postSplashScreenTheme">@style/Theme.RamenIsDoko</item>
     </style>
 </resources>

@@ -5,7 +5,10 @@
     android:layout_height="wrap_content"
     android:background="@drawable/widget_background"
     android:orientation="horizontal"
-    android:padding="16dp">
+    android:paddingStart="16dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="0dp"
@@ -30,13 +33,14 @@
             android:maxLines="1"
             android:text="@string/widget_no_location"
             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-            android:textColor="@color/widget_text_primary" />
+            android:textColor="@color/widget_text_primary"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_distance"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:fontFamily="@font/zen_maru_gothic_bold"
             android:text="--"
             android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
@@ -49,8 +53,15 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
         android:layout_marginStart="12dp"
-        android:backgroundTint="@color/widget_accent"
+        android:background="@drawable/widget_button_bg"
+        android:backgroundTint="@null"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
         android:text="@string/widget_route"
         android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
-        android:textColor="@color/widget_text_primary" />
+        android:textColor="#FFFFFFFF" />
 </LinearLayout>

@@ -28,16 +28,20 @@ import java.io.FileOutputStream
 class WidgetScreenshotTest {
 
     @Test
-    fun small() = render(R.layout.widget_yamaokaya, 340, 150, "widget_small")
+    fun small() = render(R.layout.widget_ramen, 340, 150, "widget_small")
+
+    // 2x2 相当。標準レイアウトで距離が縦に見切れないことを確認する
+    @Test
+    fun smallSquare() = render(R.layout.widget_ramen, 170, 110, "widget_small_2x2")
 
     @Test
-    fun wide() = render(R.layout.widget_yamaokaya_wide, 340, 110, "widget_wide")
+    fun wide() = render(R.layout.widget_ramen_wide, 340, 110, "widget_wide")
 
     @Test
-    fun compact() = render(R.layout.widget_yamaokaya_compact, 340, 70, "widget_compact")
+    fun compact() = render(R.layout.widget_ramen_compact, 340, 70, "widget_compact")
 
     @Test
-    fun minimal() = render(R.layout.widget_yamaokaya_minimal, 170, 170, "widget_minimal")
+    fun minimal() = render(R.layout.widget_ramen_minimal, 170, 170, "widget_minimal")
 
     private fun render(
         layoutId: Int,
@@ -49,13 +53,13 @@ class WidgetScreenshotTest {
         val remoteViews = RemoteViews(context.packageName, layoutId)
         val view = remoteViews.apply(context, FrameLayout(context))
 
-        view.findViewById<TextView>(R.id.widget_shop_name)?.text = "山岡家 すすきの店"
+        view.findViewById<TextView>(R.id.widget_shop_name)?.text = "味噌ラーメン すすきの店"
         view.findViewById<TextView>(R.id.widget_distance)?.text = "1.24 km"
-        view.findViewById<TextView>(R.id.widget_shop_name_1)?.text = "山岡家 すすきの店"
+        view.findViewById<TextView>(R.id.widget_shop_name_1)?.text = "味噌ラーメン すすきの店"
         view.findViewById<TextView>(R.id.widget_distance_1)?.text = "1.24 km"
-        view.findViewById<TextView>(R.id.widget_shop_name_2)?.text = "山岡家 苫小牧店"
+        view.findViewById<TextView>(R.id.widget_shop_name_2)?.text = "醤油ラーメン 苫小牧店"
         view.findViewById<TextView>(R.id.widget_distance_2)?.text = "12.30 km"
-        view.findViewById<TextView>(R.id.widget_shop_name_3)?.text = "山岡家 札幌北店"
+        view.findViewById<TextView>(R.id.widget_shop_name_3)?.text = "家系ラーメン 札幌北店"
         view.findViewById<TextView>(R.id.widget_distance_3)?.text = "24.08 km"
         view.findViewById<View>(R.id.widget_shop_row_1)?.visibility = View.VISIBLE
         view.findViewById<View>(R.id.widget_shop_row_2)?.visibility = View.VISIBLE

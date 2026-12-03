@@ -9,8 +9,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class YamaokayaViewModel(application: Application) : AndroidViewModel(application) {
+class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsRepository = SettingsRepository(application)
     private val notificationPrefs: SharedPreferences =
@@ -21,6 +25,9 @@ class YamaokayaViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _nearestShop = mutableStateOf<ShopInfo?>(null)
     val nearestShop: State<ShopInfo?> = _nearestShop
+
+    private val _nearestShops = mutableStateOf<List<ShopInfo>>(emptyList())
+    val nearestShops: State<List<ShopInfo>> = _nearestShops
 
     private val _currentCoordinates = mutableStateOf<Coordinates?>(null)
     val currentCoordinates: State<Coordinates?> = _currentCoordinates
@@ -38,9 +45,23 @@ class YamaokayaViewModel(application: Application) : AndroidViewModel(applicatio
     private var stopHeading: (() -> Unit)? = null
 
     init {
+        loadShops()
         if (hasLocationPermission(application)) {
             _isLoading.value = true
             subscribeLocationAndHeading()
+        }
+    }
+
+    /** 同梱の店舗データを読み込み、読み込み後に最新の現在地で再計算する。 */
+    private fun loadShops() {
+        if (ShopFinder.isLoaded()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { ShopFinder.load(getApplication()) }
+            val current = _currentCoordinates.value
+            if (current != null) {
+                applyNearestShops(current)
+                _isLoading.value = false
+            }
         }
     }
 
@@ -68,6 +89,8 @@ class YamaokayaViewModel(application: Application) : AndroidViewModel(applicatio
     fun onPermissionDenied() {
         _errorMessage.value = "位置情報の許可が必要です。"
         _nearestShop.value = null
+        // 現在地が失われたので、古い「近い店舗」も残さない
+        _nearestShops.value = emptyList()
         _isLoading.value = false
     }
 
@@ -112,11 +135,15 @@ class YamaokayaViewModel(application: Application) : AndroidViewModel(applicatio
     private fun handleLocationUpdate(location: Location) {
         val current = Coordinates(location.latitude, location.longitude)
         _currentCoordinates.value = current
-        val nearest = YamaokayaFinder.findNearest(current)
-        _nearestShop.value = nearest
+
+        // 店舗データの読み込みが終わるまでは検索できない。読み込み後に applyNearestShops が走る。
+        if (!ShopFinder.isLoaded()) return
+
+        applyNearestShops(current)
         _isLoading.value = false
 
-        if (nearest != null && nearest.distanceMeters <= KOKO_RADIUS_METERS) {
+        val nearest = _nearestShop.value
+        if (nearest != null && nearest.distanceMeters <= _appSettings.value.proximityNotificationRadiusMeters.toFloat()) {
             if (_appSettings.value.proximityNotificationEnabled) {
                 maybeSendKokoNotification(nearest.name)
             }
@@ -126,7 +153,13 @@ class YamaokayaViewModel(application: Application) : AndroidViewModel(applicatio
             ensureDistanceTrackerRunning(getApplication())
         }
 
-        YamaokayaWidgetProvider.updateAllWidgets(getApplication())
+        RamenWidgetProvider.updateAllWidgets(getApplication())
+    }
+
+    private fun applyNearestShops(current: Coordinates) {
+        val nearestShops = ShopFinder.findNearestShops(current, 5)
+        _nearestShops.value = nearestShops
+        _nearestShop.value = nearestShops.firstOrNull()
     }
 
     private fun maybeSendKokoNotification(shopName: String) {

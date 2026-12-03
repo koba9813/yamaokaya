@@ -64,7 +64,7 @@ class SettingsRepositoryTest {
                 proximityNotificationEnabled = false,
                 trackerNotificationEnabled = false,
                 locationUpdateIntervalSeconds = 60,
-                themeMode = ThemeMode.YAMAOKAYA,
+                themeMode = ThemeMode.RED,
                 fontMode = FontMode.SMART_FONT_UI
             )
         )
@@ -73,7 +73,7 @@ class SettingsRepositoryTest {
         assertEquals(false, restored.proximityNotificationEnabled)
         assertEquals(false, restored.trackerNotificationEnabled)
         assertEquals(60, restored.locationUpdateIntervalSeconds)
-        assertEquals(ThemeMode.YAMAOKAYA, restored.themeMode)
+        assertEquals(ThemeMode.RED, restored.themeMode)
         assertEquals(FontMode.SMART_FONT_UI, restored.fontMode)
     }
 
@@ -97,6 +97,39 @@ class SettingsRepositoryTest {
         assertEquals(
             SettingsRepository.DEFAULT_LOCATION_INTERVAL_SECONDS,
             SettingsRepository(context).getSettings().locationUpdateIntervalSeconds
+        )
+    }
+
+    @Test
+    fun save_persistsProximityRadius() {
+        SettingsRepository.PROXIMITY_RADIUS_OPTIONS.forEach { meters ->
+            repository.save(repository.getSettings().copy(proximityNotificationRadiusMeters = meters))
+
+            assertEquals(
+                meters,
+                SettingsRepository(context).getSettings().proximityNotificationRadiusMeters
+            )
+        }
+    }
+
+    @Test
+    fun invalidStoredProximityRadius_fallsBackToDefault() {
+        context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            .edit()
+            .putInt("proximity_radius_meters", 0)
+            .commit()
+
+        assertEquals(
+            SettingsRepository.DEFAULT_PROXIMITY_RADIUS_METERS,
+            SettingsRepository(context).getSettings().proximityNotificationRadiusMeters
+        )
+    }
+
+    @Test
+    fun defaultSettings_useDefaultProximityRadius() {
+        assertEquals(
+            SettingsRepository.DEFAULT_PROXIMITY_RADIUS_METERS,
+            repository.getSettings().proximityNotificationRadiusMeters
         )
     }
 
@@ -141,7 +174,7 @@ class SettingsRepositoryTest {
     @Test
     fun themeMode_isDarkOnlyForLightTheme() {
         assertTrue(ThemeMode.DARK.isDark)
-        assertTrue(ThemeMode.YAMAOKAYA.isDark)
+        assertTrue(ThemeMode.RED.isDark)
         assertFalse(ThemeMode.LIGHT.isDark)
     }
 }

@@ -26,6 +26,7 @@
                 <h2>Yamaokaya is Doko</h2>
                 <p>現在地から最寄りの山岡家を探します。<br>位置情報と方角（コンパス）の許可が必要です。</p>
                 <button id="btn-request-permission" class="btn-primary">位置情報を許可して検索</button>
+                <a class="install-guide-link" href="./iphone.html">iPhoneのホーム画面に追加する方法</a>
             </div>
         </div>
 
@@ -65,10 +66,19 @@
 
                 <h2 id="distance-text" class="distance-display">-- km</h2>
 
+                <div id="shop-summary" class="shop-summary" style="display: none;">
+                    <p id="shop-name" class="shop-name"></p>
+                    <p id="shop-prefecture" class="shop-prefecture"></p>
+                </div>
+
                 <div class="image-wrapper">
                     <img id="direction-image" src="img/yamaokaya.png" alt="山岡家の方向">
-                    <p class="image-hint">タップでラーメンを切り替え</p>
                 </div>
+
+                <a id="btn-map" class="map-button" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
+                    <span class="material-icons" aria-hidden="true">directions</span>
+                    <span>Google マップでルートを見る</span>
+                </a>
 
                 <div id="action-buttons-container" style="display: none;">
                     <button id="btn-action" class="btn-primary">チェックイン</button>

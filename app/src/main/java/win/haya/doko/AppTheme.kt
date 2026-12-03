@@ -142,42 +142,42 @@ internal val darkColorScheme = darkColorScheme(
     surfaceContainerHighest = surfaceContainerHighestDark
 )
 
-private val yamaokayaColorScheme = darkColorScheme(
-    primary = primaryYamaokaya,
-    onPrimary = onPrimaryYamaokaya,
-    primaryContainer = primaryContainerYamaokaya,
-    onPrimaryContainer = onPrimaryContainerYamaokaya,
-    secondary = secondaryYamaokaya,
-    onSecondary = onSecondaryYamaokaya,
-    secondaryContainer = secondaryContainerYamaokaya,
-    onSecondaryContainer = onSecondaryContainerYamaokaya,
-    tertiary = tertiaryYamaokaya,
-    onTertiary = onTertiaryYamaokaya,
-    tertiaryContainer = tertiaryContainerYamaokaya,
-    onTertiaryContainer = onTertiaryContainerYamaokaya,
-    error = errorYamaokaya,
-    onError = onErrorYamaokaya,
-    errorContainer = errorContainerYamaokaya,
-    onErrorContainer = onErrorContainerYamaokaya,
-    background = backgroundYamaokaya,
-    onBackground = onBackgroundYamaokaya,
-    surface = surfaceYamaokaya,
-    onSurface = onSurfaceYamaokaya,
-    surfaceVariant = surfaceVariantYamaokaya,
-    onSurfaceVariant = onSurfaceVariantYamaokaya,
-    outline = outlineYamaokaya,
-    outlineVariant = outlineVariantYamaokaya,
-    scrim = scrimYamaokaya,
-    inverseSurface = inverseSurfaceYamaokaya,
-    inverseOnSurface = inverseOnSurfaceYamaokaya,
-    inversePrimary = inversePrimaryYamaokaya,
-    surfaceDim = surfaceDimYamaokaya,
-    surfaceBright = surfaceBrightYamaokaya,
-    surfaceContainerLowest = surfaceContainerLowestYamaokaya,
-    surfaceContainerLow = surfaceContainerLowYamaokaya,
-    surfaceContainer = surfaceContainerYamaokaya,
-    surfaceContainerHigh = surfaceContainerHighYamaokaya,
-    surfaceContainerHighest = surfaceContainerHighestYamaokaya
+private val redColorScheme = darkColorScheme(
+    primary = primaryRed,
+    onPrimary = onPrimaryRed,
+    primaryContainer = primaryContainerRed,
+    onPrimaryContainer = onPrimaryContainerRed,
+    secondary = secondaryRed,
+    onSecondary = onSecondaryRed,
+    secondaryContainer = secondaryContainerRed,
+    onSecondaryContainer = onSecondaryContainerRed,
+    tertiary = tertiaryRed,
+    onTertiary = onTertiaryRed,
+    tertiaryContainer = tertiaryContainerRed,
+    onTertiaryContainer = onTertiaryContainerRed,
+    error = errorRed,
+    onError = onErrorRed,
+    errorContainer = errorContainerRed,
+    onErrorContainer = onErrorContainerRed,
+    background = backgroundRed,
+    onBackground = onBackgroundRed,
+    surface = surfaceRed,
+    onSurface = onSurfaceRed,
+    surfaceVariant = surfaceVariantRed,
+    onSurfaceVariant = onSurfaceVariantRed,
+    outline = outlineRed,
+    outlineVariant = outlineVariantRed,
+    scrim = scrimRed,
+    inverseSurface = inverseSurfaceRed,
+    inverseOnSurface = inverseOnSurfaceRed,
+    inversePrimary = inversePrimaryRed,
+    surfaceDim = surfaceDimRed,
+    surfaceBright = surfaceBrightRed,
+    surfaceContainerLowest = surfaceContainerLowestRed,
+    surfaceContainerLow = surfaceContainerLowRed,
+    surfaceContainer = surfaceContainerRed,
+    surfaceContainerHigh = surfaceContainerHighRed,
+    surfaceContainerHighest = surfaceContainerHighestRed
 )
 
 /**
@@ -194,12 +194,12 @@ internal fun colorSchemeFor(themeMode: ThemeMode): ColorScheme {
             darkColorScheme
         }
         ThemeMode.LIGHT -> lightColorScheme
-        ThemeMode.YAMAOKAYA -> yamaokayaColorScheme
+        ThemeMode.RED -> redColorScheme
     }
 }
 
 @Composable
-fun YamaokayaTheme(
+fun RamenTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     fontMode: FontMode = FontMode.SMART_FONT_UI,
     content: @Composable () -> Unit

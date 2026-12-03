@@ -3,17 +3,7 @@ const KOKO_RADIUS_METERS = 50;
 const CHECK_IN_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 const MENU_URL = 'https://www.yamaokaya.com/menus/yamaokaya/regular/';
 
-const imageFiles = [
-    'yamaokaya.png',
-    'gyoza.png',
-    'miso.jpg',
-    'shio.jpg',
-    'tokusei_miso.jpg',
-    'kara_miso.jpg'
-];
-
 let registeredShops = [];
-let selectedImageIndex = 0;
 
 let currentHeadingDegrees = 0;
 let currentLocation = null;
@@ -35,9 +25,13 @@ const btnRetry = document.getElementById('btn-retry');
 const kokoBox = document.getElementById('koko-special-announcement');
 const kokoShopName = document.getElementById('koko-shop-name');
 const distanceText = document.getElementById('distance-text');
+const shopSummary = document.getElementById('shop-summary');
+const shopNameText = document.getElementById('shop-name');
+const shopPrefectureText = document.getElementById('shop-prefecture');
 const actionButtonsContainer = document.getElementById('action-buttons-container');
 const btnAction = document.getElementById('btn-action');
 const directionImage = document.getElementById('direction-image');
+const btnMap = document.getElementById('btn-map');
 const btnShare = document.getElementById('btn-share');
 const btnMenu = document.getElementById('btn-menu');
 const feedbackMessage = document.getElementById('feedback-message');
@@ -130,22 +124,27 @@ function updateState() {
     const isKoko = nearestShop.distanceMeters <= KOKO_RADIUS_METERS;
 
     titleText.textContent = isKoko ? 'Yamaokaya is Koko!!!' : 'Yamaokaya is Doko';
+    shopNameText.textContent = nearestShop.name;
+    shopPrefectureText.textContent = nearestShop.prefecture;
+    shopSummary.style.display = isKoko ? 'none' : 'block';
+    btnMap.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        `${nearestShop.coordinates.lat},${nearestShop.coordinates.lon}`
+    )}`;
+    btnMap.setAttribute('aria-label', `${nearestShop.name}へのルートをGoogle マップで開く`);
+    btnMap.style.display = 'inline-flex';
 
-    const imageHint = document.querySelector('.image-hint');
     if (isKoko) {
         distanceText.style.display = 'none';
         kokoBox.style.display = 'flex';
         kokoShopName.textContent = nearestShop.name + ' is Koko!!!';
         actionButtonsContainer.style.display = 'block';
         directionImage.style.display = 'none';
-        if (imageHint) imageHint.style.display = 'none';
     } else {
         kokoBox.style.display = 'none';
         distanceText.style.display = 'block';
         distanceText.textContent = formatDistance(nearestShop.distanceMeters);
         actionButtonsContainer.style.display = 'none';
         directionImage.style.display = 'block';
-        if (imageHint) imageHint.style.display = 'block';
     }
 
     btnShare.style.display = 'flex';
@@ -234,6 +233,10 @@ async function startTracking() {
     overlay.style.display = 'none';
     showLoading();
 
+    // iOS Safari requires motion permission to be requested directly from a user gesture.
+    // Start the permission request before awaiting the shop-data fetch.
+    const orientationPermission = requestOrientationPermission();
+
     // Load shop data if not already loaded
     if (registeredShops.length === 0) {
         try {
@@ -246,7 +249,7 @@ async function startTracking() {
         }
     }
 
-    await requestOrientationPermission();
+    await orientationPermission;
     startLocationTracking();
     requestAnimationFrame(animate);
 }
@@ -258,11 +261,6 @@ btnRetry.addEventListener('click', () => {
     startTracking();
 });
 
-directionImage.addEventListener('click', () => {
-    selectedImageIndex = (selectedImageIndex + 1) % imageFiles.length;
-    directionImage.src = `img/${imageFiles[selectedImageIndex]}`;
-});
-
 btnShare.addEventListener('click', () => {
     if (!nearestShop) return;
     const text = `山岡家 ${nearestShop.name} まで ${formatDistance(nearestShop.distanceMeters)}\n#YamaokayaisDoko`;
@@ -270,7 +268,7 @@ btnShare.addEventListener('click', () => {
         navigator.share({
             title: 'Yamaokaya is Doko',
             text: text,
-            url: 'https://koba9813.github.io/yamaokaya/'
+            url: new URL('./index.html', window.location.href).toString()
         }).catch(() => {});
     } else {
         alert(`シェア内容:\n${text}`);

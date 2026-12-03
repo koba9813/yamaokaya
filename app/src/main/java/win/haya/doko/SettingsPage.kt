@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -149,7 +150,8 @@ internal fun SettingsPage(
                 onCheckUpdate = {
                     updateState = UpdateFlowState.Checking
                     coroutineScope.launch {
-                        val result = checkForUpdate(context)
+                        // 手動チェックではスキップ済みでも結果を表示する
+                        val result = checkForUpdate(context, respectSkip = false)
                         if (result is UpdateFlowState.Available) {
                             // アプリ内で案内済みとして記録し、通知との重複を防ぐ
                             UpdateCheckWorker.markVersionNotified(context, result.release.versionName)
@@ -288,6 +290,48 @@ private fun UpdateCard(
 }
 
 @Composable
+private fun FdroidCard() {
+    val uriHandler = LocalUriHandler.current
+
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "更新",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "このバージョンは F-Droid から配布されています。更新は F-Droid アプリから行えます。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            OutlinedButton(
+                onClick = { uriHandler.openUri("https://f-droid.org/packages/win.haya.doko/") }
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("F-Droid")
+            }
+        }
+    }
+}
+
+@Composable
 private fun AppSection(
     updateState: UpdateFlowState,
     onCheckUpdate: () -> Unit
@@ -296,7 +340,11 @@ private fun AppSection(
     val uriHandler = LocalUriHandler.current
 
     SectionTitle(title = "アプリ")
-    UpdateCard(state = updateState, onCheckUpdate = onCheckUpdate)
+    if (BuildConfig.SELF_UPDATE_ENABLED) {
+        UpdateCard(state = updateState, onCheckUpdate = onCheckUpdate)
+    } else {
+        FdroidCard()
+    }
     Spacer(modifier = Modifier.height(12.dp))
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -318,7 +366,7 @@ private fun AppSection(
                 headlineContent = { Text("登録店舗数") },
                 trailingContent = {
                     Text(
-                        text = "${YamaokayaFinder.getRegisteredShops().size} 店舗",
+                        text = "${ShopFinder.getShopCount()} 店舗",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -501,12 +549,36 @@ private fun LocationNotificationSection(
                 icon = Icons.Filled.Notifications,
                 iconTint = MaterialTheme.colorScheme.primary,
                 title = "接近通知",
-                body = "山岡家の 50m 以内に入ると通知",
+                body = "最寄りのラーメン店の ${settings.proximityNotificationRadiusMeters}m 以内に入ると通知",
                 checked = settings.proximityNotificationEnabled,
                 onCheckedChange = {
                     onSettingsChanged(settings.copy(proximityNotificationEnabled = it))
                 }
             )
+            if (settings.proximityNotificationEnabled) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        text = "通知する距離",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SettingsRepository.PROXIMITY_RADIUS_OPTIONS.forEach { meters ->
+                            FilterChip(
+                                selected = settings.proximityNotificationRadiusMeters == meters,
+                                onClick = {
+                                    onSettingsChanged(settings.copy(proximityNotificationRadiusMeters = meters))
+                                },
+                                label = { Text("${meters}m") }
+                            )
+                        }
+                    }
+                }
+            }
             HorizontalDivider()
             SwitchItem(
                 icon = Icons.Filled.Notifications,
@@ -545,11 +617,11 @@ private fun SupportSection() {
                 icon = Icons.Filled.Email,
                 iconTint = MaterialTheme.colorScheme.tertiary,
                 title = "メールで送る",
-                body = "Yamaokaya is Doko - 意見・要望",
+                body = "Ramen is Doko? - 意見・要望",
                 onClick = {
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
                         data = Uri.parse("mailto:")
-                        putExtra(Intent.EXTRA_SUBJECT, "Yamaokaya is Doko - 意見・要望")
+                        putExtra(Intent.EXTRA_SUBJECT, "Ramen is Doko? - 意見・要望")
                     }
                     if (intent.resolveActivity(context.packageManager) != null) {
                         context.startActivity(intent)

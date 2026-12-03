@@ -12,10 +12,25 @@ android {
         applicationId = "win.haya.doko"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "V.beta3.2"
+        versionCode = 10
+        versionName = "V.beta4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // 配布経路ごとにビルドを分ける。
+    //  - github: GitHub Releases から APK を取得するアプリ内アップデートあり（従来どおり）
+    //  - foss:   F-Droid 向け。アプリ内アップデートと REQUEST_INSTALL_PACKAGES を含めない
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
+        }
+        create("foss") {
+            dimension = "distribution"
+            buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
+        }
     }
 
     // Release signing secrets are read from environment variables so they are never committed.
@@ -68,6 +83,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -107,15 +123,6 @@ dependencies {
     // Compose Animation
     implementation("androidx.compose.animation:animation")
 
-    // CameraX
-    val cameraxVersion = "1.3.4"
-    implementation("androidx.camera:camera-core:$cameraxVersion")
-    implementation("androidx.camera:camera-camera2:$cameraxVersion")
-    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
-    implementation("androidx.camera:camera-view:$cameraxVersion")
-
-    // Coil (image loading for gallery thumbnails)
-    implementation("io.coil-kt:coil-compose:2.6.0")
     // Activity Compose (setContent, rememberLauncherForActivityResult)
     implementation("androidx.activity:activity-compose:1.9.0")
 
