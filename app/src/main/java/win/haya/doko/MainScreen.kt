@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -457,7 +458,7 @@ private fun ShopContent(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 方向画像（コンパクトに）
+        // 方向画像（方角が分かるように大きく表示する）
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -472,7 +473,9 @@ private fun ShopContent(
                     contentDescription = "ラーメン店の方向",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(240.dp)
+                        .sizeIn(maxWidth = 480.dp, maxHeight = 480.dp)
+                        .fillMaxSize()
+                        .padding(8.dp)
                         .graphicsLayer {
                             rotationZ = arrowRotation
                         }
@@ -482,9 +485,10 @@ private fun ShopContent(
         }
 
         Text(
-            text = if (isWithinRadius) "目の前の店舗" else "最寄り店舗",
+            text = if (isWithinRadius) "目の前の店舗" else "最寄り店舗 ・ 写真の上側がお店の方向",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(4.dp))
