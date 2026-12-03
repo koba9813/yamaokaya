@@ -70,6 +70,16 @@
 - 画面中央のラーメン画像は方位センサーに追従して回転し、タップで別の写真に切り替わる
 - ルート表示は `geo:0,0?q=lat,lon(label)`。地図アプリが無ければ Google Maps の URL をブラウザで開く
 
+## 実装済み: Maps ページ
+
+- メイン画面右上の地図アイコンから `MapsScreen` を開く（中央のラーメン画像＝矢印は従来どおり）
+- 地図タイルは使わない。現在地を中心に同心円（半径の 1/3・2/3・1）と十字線・方位（N/E/S/W）を Canvas で描き、周辺店舗をドットで配置する
+- 表示半径は 500m / 1km / 3km / 10km / 30km の 5 段階。ドラッグで中心を移動し、右上のアイコンで現在地に戻る
+- 店舗のタップで店舗名・距離・8 方位と「地図アプリで開く」を表示。近い 3 店舗は名前も描画する
+- 緯度経度⇔メートルの平面近似は `MapProjection` に切り出し、`MapProjectionTest` で往復変換を検証
+- `Canvas` の描画ラムダは `@Composable` ではないため、テーマの色・タイポグラフィは描画前に取り出すこと
+- 地図アプリの起動は `AppUtils.openCoordinatesInMapApp`（`geo:` URI、失敗時のみ Google マップの URL）に共通化
+
 ## 実装済み: ウィジェットのバリエーション
 
 - 標準（4×2 ベース、サイズに応じて small / wide / tall を自動切替）— `RamenWidgetProvider`
@@ -167,6 +177,7 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 
 - `MainActivity.kt` — エントリポイント、SplashScreen、テーマ適用
 - `MainScreen.kt` — メイン画面（タイトルアニメーション、方角表示、近い店舗リスト、アップデート自動チェック）
+- `MapsScreen.kt` — Maps ページ（Canvas で描くレーダー式の店舗マップ）と `MapProjection`
 - `MainViewModel.kt` — 位置情報・方位・設定・店舗検索の ViewModel
 - `ShopFinder.kt` — 同梱 TSV の読み込みと最寄り店舗計算
 - `AppTheme.kt` — `ThemeMode` ごとのカラースキーム、`FontMode` ごとのタイポグラフィ、`RamenTheme`
@@ -185,6 +196,7 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 
 - `app/src/test/java/win/haya/doko/` — Robolectric ベースのユニットテスト
   - `ShopFinderTest` — TSV のパース、最寄り検索、同梱データの網羅性（主要都市の近くに店舗がある）
+  - `MapProjectionTest` — 緯度経度と東西・南北メートルの変換
   - `BackupManagerTest` / `SettingsRepositoryTest` / `LocationUtilsTest`
   - `UpdateCheckWorkerTest` / `UpdateNotificationTest`
   - `WidgetScreenshotTest` — ウィジェット各レイアウト（標準 / コンパクト / ミニマル）を `RemoteViews.apply()` で描画して PNG 出力（`@GraphicsMode(NATIVE)` + `unitTests.isIncludeAndroidResources = true` が必要）

@@ -1,7 +1,6 @@
 package win.haya.doko
 
 import android.Manifest
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +49,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -115,6 +115,7 @@ internal fun MainScreen(
 
     var selectedImageIndex by remember { mutableIntStateOf(0) }
     var showInfoPage by remember { mutableStateOf(false) }
+    var showMaps by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var splashFinished by rememberSaveable { mutableStateOf(false) }
     var titleMoved by rememberSaveable { mutableStateOf(false) }
@@ -141,6 +142,14 @@ internal fun MainScreen(
                 appSettings = appSettings,
                 onSettingsChanged = { viewModel.updateSettings(it) },
                 onClose = { showSettings = false }
+            )
+            return
+        }
+        showMaps -> {
+            MapsScreen(
+                currentCoordinates = viewModel.currentCoordinates.value,
+                headingDegrees = headingDegrees,
+                onClose = { showMaps = false }
             )
             return
         }
@@ -249,6 +258,12 @@ internal fun MainScreen(
                                 modifier = Modifier.align(Alignment.CenterEnd),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                IconButton(onClick = { showMaps = true }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Map,
+                                        contentDescription = "地図"
+                                    )
+                                }
                                 IconButton(onClick = { showInfoPage = true }) {
                                     Icon(
                                         imageVector = Icons.Filled.Info,
@@ -334,7 +349,7 @@ internal fun MainScreen(
                                         }
                                     },
                                     onOpenMap = {
-                                        openGoogleMaps(context, shop.coordinates, shop.name)
+                                        openCoordinatesInMapApp(context, shop.coordinates, shop.name)
                                     }
                                 )
                             }
@@ -349,7 +364,7 @@ internal fun MainScreen(
                                     NearbyShopsList(
                                         shops = nearestShops,
                                         onShopClick = { selected ->
-                                            openGoogleMaps(context, selected.coordinates, selected.name)
+                                            openCoordinatesInMapApp(context, selected.coordinates, selected.name)
                                         }
                                     )
                                 }
@@ -730,36 +745,6 @@ private fun TitleText(
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
-        }
-    }
-}
-
-private fun openGoogleMaps(
-    context: android.content.Context,
-    coordinates: Coordinates,
-    shopName: String? = null
-) {
-    // geo: URI を使うことで、端末に入っている任意の地図アプリで開ける。
-    // Google Maps に依存しないため F-Droid の NonFreeNet 警告も回避できる。
-    val label = shopName?.let { "(${Uri.encode(it)})" } ?: ""
-    val intent = android.content.Intent(
-        android.content.Intent.ACTION_VIEW,
-        Uri.parse("geo:0,0?q=${coordinates.lat},${coordinates.lon}$label")
-    )
-    try {
-        context.startActivity(intent)
-    } catch (_: android.content.ActivityNotFoundException) {
-        // 地図アプリがない場合は従来どおり Google Maps の URL をブラウザで開く
-        val fallback = android.content.Intent(
-            android.content.Intent.ACTION_VIEW,
-            Uri.parse(
-                "https://www.google.com/maps/dir/?api=1&destination=${coordinates.lat},${coordinates.lon}"
-            )
-        )
-        try {
-            context.startActivity(fallback)
-        } catch (_: android.content.ActivityNotFoundException) {
-            // ignore
         }
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Palette
@@ -105,6 +106,12 @@ internal fun InformationPage(
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "最寄り店舗と方角",
                     body = "現在地から最寄りのラーメン店までの距離と方角を表示します。画面中央のラーメン画像の上側が、店舗の方向を指しています。"
+                )
+                FeatureItem(
+                    icon = Icons.Filled.Map,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    title = "Maps（地図）",
+                    body = "現在地を中心に、周辺の店舗をドットで表示します。表示範囲は 500m〜30km から選べ、ドラッグで移動、タップで店舗名・距離・方角と地図アプリの導線を表示します。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Search,
