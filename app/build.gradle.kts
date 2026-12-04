@@ -15,6 +15,14 @@ android {
         versionCode = 10
         versionName = "V.beta4.0"
 
+        // 開発者へのメッセージ・店舗情報の修正申請の送信先。
+        // サーバーを移すときはここだけ変える。
+        buildConfigField(
+            "String",
+            "FEEDBACK_BASE_URL",
+            "\"http://129.146.67.111/ramen-api\""
+        )
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

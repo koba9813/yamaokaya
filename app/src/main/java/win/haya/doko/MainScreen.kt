@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
@@ -118,6 +119,9 @@ internal fun MainScreen(
     var showInfoPage by remember { mutableStateOf(false) }
     var showMaps by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showFeedback by remember { mutableStateOf(false) }
+    var reportTarget by remember { mutableStateOf<ShopInfo?>(null) }
+    var showShopReport by remember { mutableStateOf(false) }
     var splashFinished by rememberSaveable { mutableStateOf(false) }
     var titleMoved by rememberSaveable { mutableStateOf(false) }
     var updateState by remember { mutableStateOf<UpdateFlowState>(UpdateFlowState.Hidden) }
@@ -142,6 +146,15 @@ internal fun MainScreen(
             SettingsPage(
                 appSettings = appSettings,
                 onSettingsChanged = { viewModel.updateSettings(it) },
+                onOpenFeedback = {
+                    showSettings = false
+                    showFeedback = true
+                },
+                onOpenShopReport = {
+                    showSettings = false
+                    reportTarget = null
+                    showShopReport = true
+                },
                 onClose = { showSettings = false }
             )
             return
@@ -149,7 +162,27 @@ internal fun MainScreen(
         showMaps -> {
             MapsScreen(
                 currentCoordinates = viewModel.currentCoordinates.value,
+                onReportShop = { shop ->
+                    showMaps = false
+                    reportTarget = shop
+                    showShopReport = true
+                },
                 onClose = { showMaps = false }
+            )
+            return
+        }
+        showFeedback -> {
+            FeedbackPage(onClose = { showFeedback = false })
+            return
+        }
+        showShopReport -> {
+            ShopReportPage(
+                target = reportTarget,
+                currentCoordinates = viewModel.currentCoordinates.value,
+                onClose = {
+                    showShopReport = false
+                    reportTarget = null
+                }
             )
             return
         }
@@ -365,6 +398,10 @@ internal fun MainScreen(
                                         shops = nearestShops,
                                         onShopClick = { selected ->
                                             openCoordinatesInMapApp(context, selected.coordinates, selected.name)
+                                        },
+                                        onShopReport = { selected ->
+                                            reportTarget = selected
+                                            showShopReport = true
                                         }
                                     )
                                 }
@@ -773,7 +810,8 @@ private fun TitleText(
 @Composable
 private fun NearbyShopsList(
     shops: List<ShopInfo>,
-    onShopClick: (ShopInfo) -> Unit
+    onShopClick: (ShopInfo) -> Unit,
+    onShopReport: (ShopInfo) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -808,11 +846,25 @@ private fun NearbyShopsList(
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { onShopReport(shop) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = "${shop.name} の情報を修正申請",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

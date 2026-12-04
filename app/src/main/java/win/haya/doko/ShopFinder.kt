@@ -13,11 +13,18 @@ object ShopFinder {
 
     internal const val ASSET_NAME = "ramen_shops.tsv"
 
+    /** 店名の共通部分がこの数以上あればチェーンとみなす。 */
+    internal const val MIN_CHAIN_BRANCHES = 3
+
     @Volatile
     private var shops: List<RegisteredShop> = emptyList()
 
     @Volatile
     private var loaded = false
+
+    /** 店名の共通部分（チェーン名の候補）→ 系列店数。データ読み込み時に作る。 */
+    @Volatile
+    private var chainCounts: Map<String, Int> = emptyMap()
 
     /** 店舗データを読み込む。2 回目以降は何もしない。 */
     fun load(context: Context) {
@@ -32,6 +39,7 @@ object ShopFinder {
                 Log.w("ShopFinder", "店舗データの読み込みに失敗しました", e)
                 emptyList()
             }
+            chainCounts = shops.groupingBy { baseNameOf(it.name) }.eachCount()
             loaded = true
         }
     }
@@ -115,6 +123,51 @@ object ShopFinder {
         return matched
             .sortedBy { calculateDistanceMeters(center, it.coordinates) }
             .take(limit)
+    }
+
+    /**
+     * 店名からチェーン名を求める。チェーンでなければ null。
+     *
+     * まず既知のチェーン名（[KNOWN_CHAINS]）で判定し、当てはまらなければ
+     * 店名の共通部分が同じ系列として [MIN_CHAIN_BRANCHES] 店舗以上あるかで判定する。
+     */
+    fun chainOf(shopName: String): String? {
+        val name = shopName.trim()
+        KNOWN_CHAINS.firstOrNull { name.contains(it) }?.let { return it }
+        val base = baseNameOf(name)
+        return if (base.length >= 3 && (chainCounts[base] ?: 0) >= MIN_CHAIN_BRANCHES) base else null
+    }
+
+    /** チェーンの系列店数。 */
+    fun countChainShops(chain: String): Int = shops.count { chainOf(it.name) == chain }
+
+    /** チェーンの系列店を現在地から近い順に返す。 */
+    fun findChainShops(chain: String, current: Coordinates, limit: Int = 200): List<ShopInfo> =
+        shops.asSequence()
+            .filter { chainOf(it.name) == chain }
+            .map { toShopInfo(it, current) }
+            .sortedBy { it.distanceMeters }
+            .take(limit)
+            .toList()
+
+    /** チェーンのうち現在地に最も近い店舗。 */
+    fun findNearestShopOfChain(chain: String, current: Coordinates): ShopInfo? =
+        findChainShops(chain, current, limit = 1).firstOrNull()
+
+    /** 店舗と現在地から、距離・方角つきの [ShopInfo] を作る。 */
+    fun toShopInfo(shop: RegisteredShop, current: Coordinates): ShopInfo = ShopInfo(
+        name = shop.name,
+        coordinates = shop.coordinates,
+        distanceMeters = calculateDistanceMeters(current, shop.coordinates),
+        bearingDegrees = calculateBearing(current, shop.coordinates),
+        category = shop.category
+    )
+
+    /** 店名の共通部分（枝葉の「○○店」を落としたもの）。 */
+    internal fun baseNameOf(shopName: String): String {
+        val name = shopName.trim()
+        val base = name.substringBefore(' ').substringBefore('　').removeSuffix("本店")
+        return base.ifBlank { name }
     }
 
     /** データに含まれるカテゴリの一覧（店舗数の多い順）。 */

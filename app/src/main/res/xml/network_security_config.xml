@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  フィードバック API の送信先だけは HTTP（TLS なし）で運用している。
+  ここに挙げたホスト以外では平文通信を許可しない。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">129.146.67.111</domain>
+    </domain-config>
+</network-security-config>

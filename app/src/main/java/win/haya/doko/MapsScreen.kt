@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.Button
@@ -33,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -80,6 +82,7 @@ private const val MAX_MARKERS = 250
 @Composable
 internal fun MapsScreen(
     currentCoordinates: Coordinates?,
+    onReportShop: (ShopInfo) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -318,6 +321,21 @@ internal fun MapsScreen(
                         onOpenMap = {
                             openCoordinatesInMapApp(context, shop.coordinates, shop.name)
                         },
+                        onReport = {
+                            onReportShop(
+                                ShopInfo(
+                                    name = shop.name,
+                                    coordinates = shop.coordinates,
+                                    distanceMeters = currentCoordinates?.let {
+                                        calculateDistanceMeters(it, shop.coordinates)
+                                    } ?: 0f,
+                                    bearingDegrees = currentCoordinates?.let {
+                                        calculateBearing(it, shop.coordinates)
+                                    } ?: 0.0,
+                                    category = shop.category
+                                )
+                            )
+                        },
                         onClose = { selectedShop = null }
                     )
                 }
@@ -342,6 +360,7 @@ private fun SelectedShopCard(
     distanceMeters: Float?,
     bearingDegrees: Double?,
     onOpenMap: () -> Unit,
+    onReport: () -> Unit,
     onClose: () -> Unit
 ) {
     Card(
@@ -398,6 +417,16 @@ private fun SelectedShopCard(
                 FilledTonalButton(onClick = onClose) {
                     Text("閉じる")
                 }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            TextButton(onClick = onReport) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("情報の誤りを申請")
             }
         }
     }

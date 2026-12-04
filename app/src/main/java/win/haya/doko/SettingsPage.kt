@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 internal fun SettingsPage(
     appSettings: AppSettings,
     onSettingsChanged: (AppSettings) -> Unit,
+    onOpenFeedback: () -> Unit,
+    onOpenShopReport: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -173,7 +175,10 @@ internal fun SettingsPage(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            SupportSection()
+            SupportSection(
+                onOpenFeedback = onOpenFeedback,
+                onOpenShopReport = onOpenShopReport
+            )
 
             Spacer(modifier = Modifier.height(28.dp))
         }
@@ -595,7 +600,10 @@ private fun LocationNotificationSection(
 }
 
 @Composable
-private fun SupportSection() {
+private fun SupportSection(
+    onOpenFeedback: () -> Unit,
+    onOpenShopReport: () -> Unit
+) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
@@ -605,6 +613,22 @@ private fun SupportSection() {
         shape = MaterialTheme.shapes.extraLarge
     ) {
         Column {
+            LinkItem(
+                icon = Icons.Filled.Email,
+                iconTint = MaterialTheme.colorScheme.primary,
+                title = "開発者にメッセージを送る",
+                body = "不具合やアイデアを直接やり取りできます",
+                onClick = onOpenFeedback
+            )
+            HorizontalDivider()
+            LinkItem(
+                icon = Icons.Filled.LocationOn,
+                iconTint = MaterialTheme.colorScheme.secondary,
+                title = "店舗情報の修正を申請",
+                body = "マップにない店舗・カテゴリの誤りを報告",
+                onClick = onOpenShopReport
+            )
+            HorizontalDivider()
             LinkItem(
                 icon = Icons.Filled.Info,
                 iconTint = MaterialTheme.colorScheme.secondary,
