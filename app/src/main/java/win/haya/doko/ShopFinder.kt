@@ -69,7 +69,8 @@ object ShopFinder {
                 name = shop.name,
                 coordinates = shop.coordinates,
                 distanceMeters = distance,
-                bearingDegrees = calculateBearing(current, shop.coordinates)
+                bearingDegrees = calculateBearing(current, shop.coordinates),
+                category = shop.category
             )
         }
     }
@@ -80,7 +81,11 @@ object ShopFinder {
      * 店舗リストは緯度の昇順なので、緯度で範囲を二分探索してから経度で絞る。
      * 件数が多い場合は範囲の中心に近い順に [limit] 件まで返す。
      */
-    fun findShopsInBounds(bounds: ShopBounds, limit: Int = 500): List<RegisteredShop> {
+    fun findShopsInBounds(
+        bounds: ShopBounds,
+        limit: Int = 500,
+        category: String? = null
+    ): List<RegisteredShop> {
         if (shops.isEmpty() || limit <= 0) return emptyList()
 
         var low = 0
@@ -94,7 +99,11 @@ object ShopFinder {
         var index = low
         while (index < shops.size && shops[index].coordinates.lat <= bounds.maxLat) {
             val shop = shops[index]
-            if (shop.coordinates.lon in bounds.minLon..bounds.maxLon) matched.add(shop)
+            if (shop.coordinates.lon in bounds.minLon..bounds.maxLon &&
+                (category == null || shop.category == category)
+            ) {
+                matched.add(shop)
+            }
             index++
         }
 
@@ -108,8 +117,15 @@ object ShopFinder {
             .take(limit)
     }
 
+    /** データに含まれるカテゴリの一覧（店舗数の多い順）。 */
+    fun getCategories(): List<String> =
+        shops.groupingBy { it.category }.eachCount()
+            .entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { it.key }
+
     /**
-     * TSV（`緯度<TAB>経度<TAB>店名`）を店舗リストに変換する。
+     * TSV（`緯度<TAB>経度<TAB>店名<TAB>カテゴリ`）を店舗リストに変換する。
      * `#` で始まる行と空行は無視し、解釈できない行は読み飛ばす。
      */
     internal fun parseLines(lines: Sequence<String>): List<RegisteredShop> {
@@ -125,7 +141,12 @@ object ShopFinder {
                 if (name.isEmpty()) return@mapNotNull null
                 if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
 
-                RegisteredShop(Coordinates(lat, lon), name)
+                // 4 列目はカテゴリ（無いデータは「その他」として扱う）
+                val category = columns.getOrNull(3)?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: DEFAULT_SHOP_CATEGORY
+
+                RegisteredShop(Coordinates(lat, lon), name, category)
             }
             .toList()
     }

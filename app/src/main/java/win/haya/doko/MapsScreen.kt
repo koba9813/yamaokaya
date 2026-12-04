@@ -22,6 +22,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -89,6 +92,8 @@ internal fun MapsScreen(
     var visibleCount by remember { mutableIntStateOf(0) }
     var isTruncated by remember { mutableStateOf(false) }
     var selectedShop by remember { mutableStateOf<RegisteredShop?>(null) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    val categories = remember { ShopFinder.getCategories() }
     var hasCentered by remember { mutableStateOf(false) }
 
     // 最初の 1 回だけ現在地へ寄せる
@@ -104,7 +109,7 @@ internal fun MapsScreen(
     }
 
     // 地図の移動・ズームが落ち着いてからピンを更新する
-    LaunchedEffect(refreshTick, mapView) {
+    LaunchedEffect(refreshTick, mapView, selectedCategory) {
         val view = mapView ?: return@LaunchedEffect
         delay(220)
 
@@ -116,7 +121,8 @@ internal fun MapsScreen(
                 maxLat = bounds.latNorth,
                 maxLon = bounds.lonEast
             ),
-            limit = MAX_MARKERS
+            limit = MAX_MARKERS,
+            category = selectedCategory
         )
 
         view.overlays.removeAll(activeMarkers)
@@ -178,6 +184,34 @@ internal fun MapsScreen(
             color = MaterialTheme.colorScheme.background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
+                // カテゴリで絞り込み（すべて / 二郎系 / 家系 / 醤油 など）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = {
+                            selectedCategory = null
+                            selectedShop = null
+                        },
+                        label = { Text("すべて") }
+                    )
+                    categories.forEach { category ->
+                        FilterChip(
+                            selected = selectedCategory == category,
+                            onClick = {
+                                selectedCategory = category
+                                selectedShop = null
+                            },
+                            label = { Text(category) }
+                        )
+                    }
+                }
+
                 Box(modifier = Modifier.weight(1f)) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -329,6 +363,12 @@ private fun SelectedShopCard(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = shop.category,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = buildString {
                     if (distanceMeters != null) {

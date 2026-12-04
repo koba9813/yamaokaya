@@ -7,7 +7,7 @@ Features:
 - The display changes to "Ramen is Koko" within 50 m of a shop
 - Persistent notification with the nearest shop distance (background location)
 - Home screen widgets (standard / compact / minimal)
-- Maps: a freely pan and zoomable OpenStreetMap map with pins on nearby shops
+- Maps: a freely pan and zoomable OpenStreetMap map with pins on nearby shops (filter by style: Jiro-style, Iekei, shoyu, ...)
 - Three themes (dark / light / red) and two fonts
 
 What you get:

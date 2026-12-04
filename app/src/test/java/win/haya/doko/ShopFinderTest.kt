@@ -94,6 +94,18 @@ class ShopFinderTest {
     }
 
     @Test
+    fun findShopsInBounds_filtersByCategory() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ShopFinder.load(context)
+
+        val japan = ShopBounds(minLat = 24.0, minLon = 122.0, maxLat = 46.0, maxLon = 154.0)
+        val tonkotsu = ShopFinder.findShopsInBounds(japan, limit = 50, category = "豚骨")
+
+        assertTrue(tonkotsu.isNotEmpty())
+        tonkotsu.forEach { assertEquals("豚骨", it.category) }
+    }
+
+    @Test
     fun findShopsInBounds_returnsEmptyOutsideJapan() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ShopFinder.load(context)

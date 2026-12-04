@@ -111,7 +111,7 @@ internal fun InformationPage(
                     icon = Icons.Filled.Map,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Maps（地図）",
-                    body = "OpenStreetMap の地図を自由に動かせます。表示範囲に入っている店舗にピンが立ち、タップすると店舗名・距離・方角と地図アプリの導線を表示します。"
+                    body = "OpenStreetMap の地図を自由に動かせます。表示範囲に入っている店舗にピンが立ち、タップすると店舗名・カテゴリ・距離・方角と地図アプリの導線を表示します。カテゴリで絞り込めます。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Search,

@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
@@ -517,6 +518,10 @@ private fun ShopContent(
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
+        Spacer(modifier = Modifier.height(8.dp))
+
+        CategoryChip(category = shop.category)
+
         Spacer(modifier = Modifier.height(16.dp))
 
         FilledTonalButton(
@@ -535,6 +540,22 @@ private fun ShopContent(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+/** 二郎系 / 家系 / 醤油 などのカテゴリを表す小さなチップ。 */
+@Composable
+private fun CategoryChip(category: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Text(
+            text = category,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        )
     }
 }
 
@@ -788,7 +809,7 @@ private fun NearbyShopsList(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = formatDistance(shop.distanceMeters),
+                            text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )

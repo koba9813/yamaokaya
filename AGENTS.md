@@ -30,16 +30,20 @@
 ## 店舗データのパイプライン
 
 - `tools/fetch_osm_ramen.py` が Overpass API から日本国内のラーメン店を取得し、`app/src/main/assets/ramen_shops.tsv` を書き出す
-  - 収集条件: `amenity=restaurant|fast_food|pub|bar` かつ `cuisine~ramen|ラーメン|noodle`、または店名に `ラーメン|らーめん|らあめん|中華そば|支那そば|つけ麺` を含むもの
+  - 収集条件: `cuisine~ramen|ラーメン`（amenity 不問）、または `amenity=restaurant|fast_food|pub|bar|cafe` かつ店名に `ラーメン|らーめん|らあめん|拉麺|中華そば|支那そば|つけ麺|つけめん|油そば|まぜそば|麺屋|麺処` を含むもの
+  - `cuisine=noodle` は使わない（蕎麦・うどん・パスタまで拾ってしまうため）。店名・cuisine から蕎麦/うどん/パスタ等を判定して除外する（`is_non_ramen_shop`）
+  - カテゴリ（二郎系 / 家系 / 豚骨 / 味噌 / 塩 / 醤油 / 煮干し / つけ麺 / 油そば / 鶏白湯 / その他）を店名とタグから推定して 4 列目に入れる（`categorize`）
   - 日本のエリア ID `3600382313` を使う。`area["ISO3166-1"="JP"]` 形式はミラーによって 504 になる
-  - 出力形式は `緯度<TAB>経度<TAB>店名`（緯度の昇順）。1 行目以降 `#` 始まりはコメント
+  - 出力形式は `緯度<TAB>経度<TAB>店名<TAB>カテゴリ`（緯度の昇順）。`#` 始まりはコメント
   - 全国一括クエリは 1 本 40〜140 秒かかる。公式 `overpass-api.de` は環境により 406/502 を返すため、`maps.mail.ru` のミラーを先頭にしている（1 本が全滅しても他は続行する）
+  - 全国一括が 504 になった場合は日本を 4 分割して取り直す（`fetch_elements` / `split_bbox`）
 - `tools/curated/*.tsv` に手動キュレーションした店舗を置くと、150m 以内の OSM データを重複として除いてマージされる
 - データは ODbL 1.0。アプリ内（Information ページ）と `NOTICE.md` に出典を表示している
 
 ## 実装済み: 店舗検索
 
-- `ShopFinder`（`app/src/main/java/win/haya/doko/ShopFinder.kt`）が assets の TSV を読み込み、`findNearestShops(current, limit)` で近い順に返す
+- `ShopFinder`（`app/src/main/java/win/haya/doko/ShopFinder.kt`）が assets の TSV を読み込み、`findNearestShops(current, limit)` で近い順に返す。4 列目のカテゴリは `RegisteredShop.category` / `ShopInfo.category` に入る（無いデータは「その他」）
+- `findShopsInBounds(bounds, limit, category)` は地図用。`category` を渡すとカテゴリで絞り込む
 - 読み込みは `MainViewModel` の `viewModelScope`（Dispatchers.IO）で 1 度だけ実行。`ShopFinder.load()` は冪等
 - 距離計算は全店舗走査だが、上位 N 件だけを保持する挿入方式（全店舗ソートを避ける）。方位の計算は返す店舗のみ
 - 起動直後などデータ未読み込みのときは検索せず、読み込み完了後に最新の現在地で再計算する
