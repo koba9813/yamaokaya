@@ -10,7 +10,7 @@
 
 <p align="center">
   現在地から最寄りのラーメン店までの距離と方角を表示する、フリー・オープンソースの Android アプリです。<br>
-  OpenStreetMap 由来の全国 15,000 店舗以上の座標を内蔵し、Google Play Services に依存せずに動作します。位置情報から最寄り店舗を計算し、方位センサーに合わせて方角を示します。
+  OpenStreetMap 由来の全国 11,000 店舗以上の座標を内蔵し、Google Play Services に依存せずに動作します。位置情報から最寄り店舗を計算し、方位センサーに合わせて方角を示します。
 </p>
 
 <p align="center">
@@ -148,11 +148,11 @@ APK は [GitHub Releases](https://github.com/koba9813/yamaokaya/releases/latest)
 
 ### 店舗データ
 
-- 店舗の座標・名前・カテゴリは [`app/src/main/assets/ramen_shops.tsv`](app/src/main/assets/ramen_shops.tsv) に同梱しています（全国 15,000 店舗以上）。
+- 店舗の座標・名前・カテゴリは [`app/src/main/assets/ramen_shops.tsv`](app/src/main/assets/ramen_shops.tsv) に同梱しています（全国 11,000 店舗以上）。
 - データは [OpenStreetMap](https://www.openstreetmap.org/copyright) の `cuisine=ramen` などのタグ、および店名（ラーメン・中華そば・つけ麺 など）から抽出しています。
 - 蕎麦・うどん・パスタなどラーメン以外の麺類は、店名と `cuisine` タグから判定して除外しています。
 - カテゴリ（二郎系・家系・豚骨・味噌・塩・醤油・煮干し・つけ麺・油そば・鶏白湯・その他）は店名とタグから推定しています。
-- 抽出は [`tools/fetch_osm_ramen.py`](tools/fetch_osm_ramen.py) で行います。`tools/curated/*.tsv` に手動キュレーションした店舗を置くと、重複を除いてマージされます。
+- 抽出は [`tools/fetch_osm_ramen.py`](tools/fetch_osm_ramen.py) で行います。全国取得の取りこぼしは [`tools/add_region_ramen.py`](tools/add_region_ramen.py) で都道府県単位に拾い直します（茨城県と北関東・福島を収録済み）。`tools/curated/*.tsv` に手動キュレーションした店舗を置くと、重複を除いてマージされます。
 - データは ODbL 1.0 で提供されます。アプリ本体（コード）は MIT ライセンスです。
 - 扱うのは店舗名と座標のみで、営業時間・メニュー・電話番号などの店舗詳細データは保持していません。
 

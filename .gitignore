@@ -18,3 +18,7 @@ app/release/
 local.properties
 web/.wrangler/
 .kotlin/
+
+# Python
+__pycache__/
+*.pyc

@@ -115,6 +115,7 @@ NON_RAMEN_NAME_KEYWORDS = (
     "スパゲ",
     "パスタ",
     "焼きそば",
+    "洋麺",
     "お好み焼",
     "たこ焼",
     "ラーメン以外",
@@ -123,18 +124,41 @@ NON_RAMEN_NAME_KEYWORDS = (
 # cuisine タグがこれらだけの店舗はラーメン店ではない。
 NON_RAMEN_CUISINES = ("soba", "udon", "pasta", "spaghetti", "noodle")
 
+# 店名に「麺」を含むが、うどん・そば・製麺所であってラーメン店ではないもの。
+NON_RAMEN_CHAINS = (
+    "丸亀製麺",
+    "はなまるうどん",
+    "中村麺兵衛",
+    "田中製麺",
+    "うどん",
+    "ゆで太郎",
+    "富士そば",
+    "小諸そば",
+    "箱根そば",
+    "しぶそば",
+    "嵯峨谷",
+    "そじ坊",
+)
+
 # 有名チェーンのカテゴリ（店名に含まれていればキーワード判定より優先する）。
 CHAIN_CATEGORIES = {
     "山岡家": "家系",
     "天下一品": "鶏白湯",
     "蒙古タンメン中本": "味噌",
+    "田所商店": "味噌",
+    "くるまやラーメン": "味噌",
     "幸楽苑": "醤油",
     "来来亭": "醤油",
     "魁力屋": "醤油",
     "日高屋": "醤油",
+    "喜多方ラーメン": "醤油",
+    "坂内": "醤油",
     "一蘭": "豚骨",
     "一風堂": "豚骨",
     "ラーメン二郎": "二郎系",
+    "大勝軒": "つけ麺",
+    "三田製麺所": "つけ麺",
+    "TETSU": "つけ麺",
 }
 
 # 店名・チェーン名からカテゴリを推定するためのキーワード。上から順に判定する。
@@ -268,6 +292,10 @@ def is_non_ramen_shop(name: str, tags: dict) -> bool:
     """蕎麦・うどん・パスタなど、ラーメン店ではない店舗かどうか。"""
     # 「中華そば」のように、そば以外の語でもラーメンと分かる強い手がかり
     strong_ramen_word = any(keyword in name for keyword in STRONG_RAMEN_NAME_KEYWORDS)
+
+    # うどん・そばのチェーン、製麺所はラーメン店ではない
+    if any(chain in name for chain in NON_RAMEN_CHAINS) and not strong_ramen_word:
+        return True
 
     if any(keyword in name for keyword in NON_RAMEN_NAME_KEYWORDS):
         return not strong_ramen_word

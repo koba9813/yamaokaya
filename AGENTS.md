@@ -8,7 +8,7 @@
 - ブランチ: `main`
 - パッケージ名: `win.haya.doko`（旧バージョンからのアプリ内アップデートを維持するため変更しない）
 - 現在のバージョン: `V.beta4.0`（`app/build.gradle.kts` の `versionName`、`versionCode = 10`。F-Droid 対応版）
-- 店舗データ: OpenStreetMap 由来の全国 15,000 店舗以上を `assets/ramen_shops.tsv` に同梱
+- 店舗データ: OpenStreetMap 由来の全国 11,246 店舗を `assets/ramen_shops.tsv` に同梱
 
 ### V.beta4.0 での方針転換（旧「山岡家 is Doko?」から）
 
@@ -37,6 +37,12 @@
   - 出力形式は `緯度<TAB>経度<TAB>店名<TAB>カテゴリ`（緯度の昇順）。`#` 始まりはコメント
   - 全国一括クエリは 1 本 40〜140 秒かかる。公式 `overpass-api.de` は環境により 406/502 を返すため、`maps.mail.ru` のミラーを先頭にしている（1 本が全滅しても他は続行する）
   - 全国一括が 504 になった場合は日本を 4 分割して取り直す（`fetch_elements` / `split_bbox`）
+- `tools/add_region_ramen.py` が都道府県単位（Overpass のエリア ID）で取りこぼしを拾い直して既存 TSV に追記する
+  - 既定は茨城県 + 栃木県 / 群馬県 / 埼玉県 / 千葉県 / 福島県（`DEFAULT_AREA_IDS`）
+  - 既存データと 15m 以内、または同名で 200m 以内の店舗は重複として追加しない
+  - `--dry-run` で候補の確認、`--prune` で既存データから蕎麦・うどん・パスタ（洋麺）・そばチェーンを取り除く
+  - `--cache FILE` を付けると取得結果を再利用する（ミラーが不安定なときに有効）
+  - **注意**: 「製麺所」「麺類」「麺飯」「自家製麺」はラーメン店の店名にも使われるため、除外の根拠にしない
 - `tools/curated/*.tsv` に手動キュレーションした店舗を置くと、150m 以内の OSM データを重複として除いてマージされる
 - データは ODbL 1.0。アプリ内（Information ページ）と `NOTICE.md` に出典を表示している
 
