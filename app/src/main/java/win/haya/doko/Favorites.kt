@@ -10,7 +10,7 @@ import org.json.JSONObject
  * チェーン店（山岡家など）は [chain] にチェーン名を持たせて系列店をまとめて登録し、
  * 個人経営の店は [coordinates] を持つ単店として登録する。
  */
-internal data class FavoriteShop(
+data class FavoriteShop(
     val chain: String?,
     val name: String,
     val coordinates: Coordinates?,

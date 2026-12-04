@@ -80,13 +80,28 @@
 - 画面中央のラーメン画像は方位センサーに追従して回転し、タップで別の写真に切り替わる
 - ルート表示は `geo:0,0?q=lat,lon(label)`。地図アプリが無ければ Google Maps の URL をブラウザで開く
 
+## 実装済み: お気に入りとホーム表示の切り替え
+
+- `FavoriteStore`（`Favorites.kt`）が `SharedPreferences`（`favorites` / `items`）に保存する。サーバーには送らない
+  - チェーン店は `chain` 名で 1 件（系列店をまとめて登録）、個人経営は店名＋座標で 1 件
+- チェーン判定は `ShopFinder.chainOf(name)`。`ShopChains.KNOWN_CHAINS` を優先し、当てはまらなければ店名の共通部分（`baseNameOf`）が `MIN_CHAIN_BRANCHES`（3）以上あるかで判定する
+  - 「製麺所」「麺類」などはラーメン店名にも使われるため、チェーン判定には使わない
+- ホーム画面の表示は `ShopDisplaySource`（`NEAREST` / `FAVORITE` / `MANUAL`）で決まる
+  - 手動選択 > お気に入り優先 > 最寄り の順。`MainViewModel.updateDisplayShop` に集約
+  - `AppSettings` ではなく `FavoriteStore.isFavoriteFirst`（既定 true）に保存する
+  - 近い店舗リストのタップは地図アプリではなく `selectShop`（表示の切り替え）。地図・修正申請・お気に入りは各行のアイコン
+- 系列店の一括登録は、☆を押したときに `AlertDialog` で「系列店すべて / この店舗のみ」を選ばせる（`MainScreen.favoritePrompt`）
+- `FavoritesPage` はお気に入り一覧（近い系列店の距離つき、削除、ホーム表示への切り替え）
+
 ## 実装済み: Maps ページ
 
 - メイン画面右上の地図アイコンから `MapsScreen` を開く（中央のラーメン画像＝矢印は従来どおり）
 - osmdroid 6.1.20 で OpenStreetMap のラスタータイル（`TileSourceFactory.MAPNIK`）を表示。自由にパン・ズームできる
 - 表示範囲（`MapView.boundingBox`）に入る店舗だけにピンを立てる。`ShopFinder.findShopsInBounds` が緯度で二分探索して経度で絞り、密集時は範囲中心に近い順に最大 250 件
 - 地図の移動・ズームは `DelayedMapListener` → `refreshTick` → `LaunchedEffect`（220ms 待ち）でデバウンスしてピンを更新
-- ピンのタップで店舗名・距離・方角と「地図アプリで開く」をカード表示
+- ピンのタップで店舗名・距離・方角と「地図アプリで開く」「お気に入り」「修正申請」をカード表示
+- 現在地は `Polygon.pointsAsCircle`（半径 30m）の円、選択中の店舗は赤い円（25m）で強調し、選択時は地図をその店舗へ寄せてズーム 16 以上にする
+- 右下に拡大 / 縮小 / 現在地へ の 3 ボタンを縦に配置
 - タイルのキャッシュは `cacheDir/osmdroid` に置き、外部ストレージは使わない（`configureOsmdroid`）。User-Agent にアプリ名とリポジトリ URL を設定
 - 地図上に「© OpenStreetMap contributors」を常時表示。`ACCESS_NETWORK_STATE` は osmdroid の接続判定用
 - 地図タイルを取得するのは Maps を開いている間だけ。現在地そのものは送信されない（README のプライバシー表に明記）
@@ -196,6 +211,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `FontMode.kt` / `ThemeMode.kt` / `Color.kt` — フォント・テーマ定義とカラートークン
 - `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面（表示 / 通知と位置情報 / データの引き継ぎ / アプリ / サポート の 5 セクション）と `AppSettings` の永続化
 - `BackupManager.kt` / `BackupSection.kt` — 設定のバックアップ書き出し・読み込み
+- `Favorites.kt` / `FavoritesPage.kt` / `ShopChains.kt` — お気に入り（保存・一覧・チェーン判定）
+- `FeedbackApi.kt` / `FeedbackStore.kt` / `FeedbackPage.kt` / `ShopReportPage.kt` — 開発者へのメッセージと店舗情報の修正申請
 - `WidgetProviders.kt` — 3 種類のホーム画面ウィジェット（標準 / コンパクト / ミニマル）と共通更新処理 `WidgetUpdater`
 - `UpdateChecker.kt` / `UpdateFlow.kt` / `UpdateCheckWorker.kt` — アプリ内アップデートと定期通知
 - `NotificationUtils.kt` / `DistanceTrackerService.kt` — 接近通知・距離トラッカー
@@ -211,6 +228,14 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
   - `BackupManagerTest` / `SettingsRepositoryTest` / `LocationUtilsTest`
   - `UpdateCheckWorkerTest` / `UpdateNotificationTest`
   - `WidgetScreenshotTest` — ウィジェット各レイアウト（標準 / コンパクト / ミニマル）を `RemoteViews.apply()` で描画して PNG 出力（`@GraphicsMode(NATIVE)` + `unitTests.isIncludeAndroidResources = true` が必要）
+
+### サーバー
+
+- `server/` — フィードバック API（Python 標準ライブラリのみ、SQLite）と管理 CLI
+  - Oracle Cloud に配置済み（systemd `ramen-feedback-api`、127.0.0.1:8789、Apache の `/ramen-api/` 経由）
+  - アプリ側の送信先は `app/build.gradle.kts` の `FEEDBACK_BASE_URL`（HTTP。`network_security_config.xml` でこのホストだけ平文を許可）
+  - 開発者の返信は `python3 admin.py reply <thread_id> "本文"`。店舗の申請は `admin.py export` で curated TSV に落としてデータへ反映する
+  - 詳細は `server/README.md`
 
 ### データ・スクリプト
 

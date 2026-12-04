@@ -28,3 +28,15 @@ data class ShopInfo(
     val bearingDegrees: Double,
     val category: String = DEFAULT_SHOP_CATEGORY
 )
+
+/** ホーム画面に距離・方角を出している店舗を、どう選んだか。 */
+enum class ShopDisplaySource {
+    /** 現在地から最も近い店舗。 */
+    NEAREST,
+
+    /** お気に入り（系列店を含む）のうち最も近い店舗。 */
+    FAVORITE,
+
+    /** 近い店舗リストから手動で選んだ店舗。 */
+    MANUAL
+}

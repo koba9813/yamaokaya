@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,6 +66,7 @@ import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Marker
 import java.io.File
 
@@ -70,6 +76,13 @@ private const val DEFAULT_ZOOM = 5.0
 private const val CURRENT_LOCATION_ZOOM = 15.0
 
 /** 一度に地図へ置くピンの上限。密集地でも動作を軽く保つ。 */
+/** 現在地・選択中の店舗を示す円の半径（m）。 */
+private const val CURRENT_LOCATION_RADIUS_METERS = 30.0
+private const val SELECTED_SHOP_RADIUS_METERS = 25.0
+
+/** ピンを選んだときに寄せるズーム。 */
+private const val SELECTED_ZOOM = 16.0
+
 private const val MAX_MARKERS = 250
 
 /**
@@ -82,6 +95,8 @@ private const val MAX_MARKERS = 250
 @Composable
 internal fun MapsScreen(
     currentCoordinates: Coordinates?,
+    isFavorite: (ShopInfo) -> Boolean,
+    onFavoriteRequest: (ShopInfo) -> Unit,
     onReportShop: (ShopInfo) -> Unit,
     onClose: () -> Unit
 ) {
@@ -98,6 +113,9 @@ internal fun MapsScreen(
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     val categories = remember { ShopFinder.getCategories() }
     var hasCentered by remember { mutableStateOf(false) }
+    // 現在地と選択中の店舗を地図上で強調する
+    var currentLocationCircle by remember { mutableStateOf<Polygon?>(null) }
+    var selectedShopCircle by remember { mutableStateOf<Polygon?>(null) }
 
     // 最初の 1 回だけ現在地へ寄せる
     LaunchedEffect(currentCoordinates, mapView) {
@@ -109,6 +127,55 @@ internal fun MapsScreen(
             view.controller.setCenter(GeoPoint(location.lat, location.lon))
         }
         hasCentered = true
+    }
+
+    // 現在地を円で示す（動くたびに位置を更新する）
+    LaunchedEffect(currentCoordinates, mapView) {
+        val view = mapView ?: return@LaunchedEffect
+        val location = currentCoordinates ?: return@LaunchedEffect
+        val circle = currentLocationCircle ?: Polygon(view).apply {
+            fillColor = 0x332196F3
+            outlinePaint.color = 0x882196F3.toInt()
+            outlinePaint.strokeWidth = 2f.toInt().toFloat()
+            setOnClickListener { _, _, _ -> false }
+        }
+        circle.points = Polygon.pointsAsCircle(GeoPoint(location.lat, location.lon), CURRENT_LOCATION_RADIUS_METERS)
+        if (currentLocationCircle == null) {
+            view.overlays.add(0, circle)
+            currentLocationCircle = circle
+        }
+        view.invalidate()
+    }
+
+    // 選択中の店舗を円で囲み、地図の中央へ寄せる
+    LaunchedEffect(selectedShop, mapView) {
+        val view = mapView ?: return@LaunchedEffect
+        val shop = selectedShop
+        if (shop == null) {
+            selectedShopCircle?.let { view.overlays.remove(it) }
+            selectedShopCircle = null
+            view.invalidate()
+            return@LaunchedEffect
+        }
+
+        val border = selectedShopCircle ?: Polygon(view).apply {
+            fillColor = 0x33D71920
+            outlinePaint.color = 0xCCD71920.toInt()
+            outlinePaint.strokeWidth = 3f.toInt().toFloat()
+            setOnClickListener { _, _, _ -> false }
+        }
+        border.points = Polygon.pointsAsCircle(
+            GeoPoint(shop.coordinates.lat, shop.coordinates.lon),
+            SELECTED_SHOP_RADIUS_METERS
+        )
+        if (selectedShopCircle == null) {
+            view.overlays.add(border)
+            selectedShopCircle = border
+        }
+        // カードで隠れないよう、少し下を中心にする
+        view.controller.animateTo(GeoPoint(shop.coordinates.lat, shop.coordinates.lon))
+        if (view.zoomLevelDouble < SELECTED_ZOOM) view.controller.setZoom(SELECTED_ZOOM)
+        view.invalidate()
     }
 
     // 地図の移動・ズームが落ち着いてからピンを更新する
@@ -293,19 +360,46 @@ internal fun MapsScreen(
                         )
                     }
 
-                    FloatingActionButton(
-                        onClick = {
-                            val location = currentCoordinates ?: return@FloatingActionButton
-                            mapView?.controller?.animateTo(GeoPoint(location.lat, location.lon))
-                        },
+                    Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(16.dp)
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.MyLocation,
-                            contentDescription = "現在地へ"
-                        )
+                        SmallFloatingActionButton(
+                            onClick = {
+                                mapView?.controller?.zoomIn()
+                                refreshTick++
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = "拡大"
+                            )
+                        }
+                        SmallFloatingActionButton(
+                            onClick = {
+                                mapView?.controller?.zoomOut()
+                                refreshTick++
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Remove,
+                                contentDescription = "縮小"
+                            )
+                        }
+                        FloatingActionButton(
+                            onClick = {
+                                val location = currentCoordinates ?: return@FloatingActionButton
+                                mapView?.controller?.animateTo(GeoPoint(location.lat, location.lon))
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MyLocation,
+                                contentDescription = "現在地へ"
+                            )
+                        }
                     }
                 }
 
@@ -320,6 +414,30 @@ internal fun MapsScreen(
                         },
                         onOpenMap = {
                             openCoordinatesInMapApp(context, shop.coordinates, shop.name)
+                        },
+                        isFavorite = isFavorite(
+                            ShopInfo(
+                                name = shop.name,
+                                coordinates = shop.coordinates,
+                                distanceMeters = 0f,
+                                bearingDegrees = 0.0,
+                                category = shop.category
+                            )
+                        ),
+                        onFavorite = {
+                            onFavoriteRequest(
+                                ShopInfo(
+                                    name = shop.name,
+                                    coordinates = shop.coordinates,
+                                    distanceMeters = currentCoordinates?.let {
+                                        calculateDistanceMeters(it, shop.coordinates)
+                                    } ?: 0f,
+                                    bearingDegrees = currentCoordinates?.let {
+                                        calculateBearing(it, shop.coordinates)
+                                    } ?: 0.0,
+                                    category = shop.category
+                                )
+                            )
                         },
                         onReport = {
                             onReportShop(
@@ -359,7 +477,9 @@ private fun SelectedShopCard(
     shop: RegisteredShop,
     distanceMeters: Float?,
     bearingDegrees: Double?,
+    isFavorite: Boolean,
     onOpenMap: () -> Unit,
+    onFavorite: () -> Unit,
     onReport: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -413,6 +533,15 @@ private fun SelectedShopCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("地図アプリで開く")
+                }
+                FilledTonalButton(onClick = onFavorite) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isFavorite) "登録済み" else "お気に入り")
                 }
                 FilledTonalButton(onClick = onClose) {
                     Text("閉じる")

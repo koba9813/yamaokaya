@@ -163,12 +163,23 @@ object ShopFinder {
         category = shop.category
     )
 
-    /** 店名の共通部分（枝葉の「○○店」を落としたもの）。 */
+    /**
+     * チェーン判定に使う店名の共通部分。
+     *
+     * 「山岡家 水戸店」のような「チェーン名 ○○店」の形のときだけ枝葉を落とす。
+     * 「麺屋 いろは」のような店名を「麺屋」に潰すと、無関係な店を系列扱いしてしまう。
+     */
     internal fun baseNameOf(shopName: String): String {
         val name = shopName.trim()
-        val base = name.substringBefore(' ').substringBefore('　').removeSuffix("本店")
-        return base.ifBlank { name }
+        BRANCH_NAME_PATTERN.matchEntire(name)?.let { match ->
+            val base = match.groupValues[1].removeSuffix("本店").trim()
+            if (base.isNotEmpty()) return base
+        }
+        return name.removeSuffix("本店").ifBlank { name }
     }
+
+    /** 「チェーン名 ○○店」の形を切り出すためのパターン。 */
+    private val BRANCH_NAME_PATTERN = Regex("""^(.+?)[\s　]+([^\s　]*店)$""")
 
     /** データに含まれるカテゴリの一覧（店舗数の多い順）。 */
     fun getCategories(): List<String> =

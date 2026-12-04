@@ -47,6 +47,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
@@ -55,11 +58,13 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +72,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -111,6 +117,12 @@ internal fun MainScreen(
     val appSettings by viewModel.appSettings
     val nearestShop by viewModel.nearestShop
     val nearestShops by viewModel.nearestShops
+    val displayShop by viewModel.displayShop
+    val displaySource by viewModel.displaySource
+    val favoriteFirst by viewModel.favoriteFirst
+    val favorites by viewModel.favorites
+    val favoriteShops by viewModel.favoriteShops
+    val resolvedFavorites by viewModel.resolvedFavorites
     val headingDegrees by viewModel.headingDegrees
     val isLoading by viewModel.isLoading
     val errorMessage by viewModel.errorMessage
@@ -120,6 +132,8 @@ internal fun MainScreen(
     var showMaps by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showFeedback by remember { mutableStateOf(false) }
+    var showFavorites by remember { mutableStateOf(false) }
+    var favoritePrompt by remember { mutableStateOf<ShopInfo?>(null) }
     var reportTarget by remember { mutableStateOf<ShopInfo?>(null) }
     var showShopReport by remember { mutableStateOf(false) }
     var splashFinished by rememberSaveable { mutableStateOf(false) }
@@ -139,7 +153,7 @@ internal fun MainScreen(
 
     // 「Koko」表示・到着判定は店舗から 50m 固定。
     // 接近通知の距離設定とは独立している（通知だけ遠くまで出したい場合があるため）。
-    val isWithinRadius = nearestShop?.distanceMeters?.let { it <= KOKO_RADIUS_METERS } == true
+    val isWithinRadius = displayShop?.distanceMeters?.let { it <= KOKO_RADIUS_METERS } == true
 
     when {
         showSettings -> {
@@ -162,6 +176,14 @@ internal fun MainScreen(
         showMaps -> {
             MapsScreen(
                 currentCoordinates = viewModel.currentCoordinates.value,
+                isFavorite = { shop -> viewModel.isFavorite(shop) },
+                onFavoriteRequest = { shop ->
+                    if (viewModel.chainOf(shop) != null) {
+                        favoritePrompt = shop
+                    } else {
+                        viewModel.toggleFavorite(shop, chainWide = false)
+                    }
+                },
                 onReportShop = { shop ->
                     showMaps = false
                     reportTarget = shop
@@ -173,6 +195,19 @@ internal fun MainScreen(
         }
         showFeedback -> {
             FeedbackPage(onClose = { showFeedback = false })
+            return
+        }
+        showFavorites -> {
+            FavoritesPage(
+                favorites = favorites,
+                resolved = resolvedFavorites,
+                onSelect = { favorite ->
+                    viewModel.selectFavorite(favorite)
+                    showFavorites = false
+                },
+                onRemove = { key -> viewModel.removeFavorite(key) },
+                onClose = { showFavorites = false }
+            )
             return
         }
         showShopReport -> {
@@ -207,13 +242,14 @@ internal fun MainScreen(
     }
 
     val suffixText = when {
-        nearestShop == null -> "Doko?"
+        displayShop == null -> "Doko?"
         isWithinRadius -> "Koko"
-        else -> nearestShop?.let { formatDistance(it.distanceMeters) } ?: "Doko?"
+        else -> displayShop?.let { formatDistance(it.distanceMeters) } ?: "Doko?"
     }
-    val emphasizeSuffix = nearestShop != null && !isWithinRadius
+    val emphasizeSuffix = displayShop != null && !isWithinRadius
 
-    val isInitialLoading = isLoading && nearestShop == null && errorMessage == null && hasLocationPermission(context)
+    val isInitialLoading =
+        isLoading && displayShop == null && errorMessage == null && hasLocationPermission(context)
 
     LaunchedEffect(isInitialLoading) {
         if (!isInitialLoading && !splashFinished) {
@@ -338,7 +374,7 @@ internal fun MainScreen(
                         )
                     }
 
-                    isLoading && nearestShop == null -> {
+                    isLoading && displayShop == null -> {
                         LoadingContent()
                     }
 
@@ -363,8 +399,8 @@ internal fun MainScreen(
                         )
                     }
 
-                    nearestShop != null -> {
-                        val shop = nearestShop ?: return@Scaffold
+                    displayShop != null -> {
+                        val shop = displayShop ?: return@Scaffold
                         val arrowRotation = normalizeDegrees(
                             shop.bearingDegrees.toFloat() - headingDegrees + IMAGE_TOP_OFFSET_DEGREES
                         )
@@ -376,6 +412,9 @@ internal fun MainScreen(
                                     currentDrawableId = currentDrawableId,
                                     arrowRotation = arrowRotation,
                                     isWithinRadius = isWithinRadius,
+                                    displaySource = displaySource,
+                                    favoriteFirst = favoriteFirst,
+                                    isFavorite = viewModel.isFavorite(shop),
                                     onImageClick = {
                                         if (imageDrawableIds.size > 1) {
                                             selectedImageIndex = (selectedImageIndex + 1) % imageDrawableIds.size
@@ -383,7 +422,20 @@ internal fun MainScreen(
                                     },
                                     onOpenMap = {
                                         openCoordinatesInMapApp(context, shop.coordinates, shop.name)
-                                    }
+                                    },
+                                    onToggleFavorite = {
+                                        if (viewModel.chainOf(shop) != null) {
+                                            favoritePrompt = shop
+                                        } else {
+                                            viewModel.toggleFavorite(shop, chainWide = false)
+                                        }
+                                    },
+                                    onSelectNearest = {
+                                        viewModel.selectShop(null)
+                                        viewModel.setFavoriteFirst(false)
+                                    },
+                                    onSelectFavoriteFirst = { viewModel.setFavoriteFirst(true) },
+                                    onOpenFavorites = { showFavorites = true }
                                 )
                             }
                             if (nearestShops.size > 1) {
@@ -396,12 +448,25 @@ internal fun MainScreen(
                                 ) {
                                     NearbyShopsList(
                                         shops = nearestShops,
+                                        selectedName = shop.name,
                                         onShopClick = { selected ->
+                                            // タップした店舗の距離と方角をホーム画面に出す
+                                            viewModel.selectShop(selected)
+                                            showNearby = false
+                                        },
+                                        onOpenMap = { selected ->
                                             openCoordinatesInMapApp(context, selected.coordinates, selected.name)
                                         },
                                         onShopReport = { selected ->
                                             reportTarget = selected
                                             showShopReport = true
+                                        },
+                                        onShopFavorite = { selected ->
+                                            if (viewModel.chainOf(selected) != null) {
+                                                favoritePrompt = selected
+                                            } else {
+                                                viewModel.toggleFavorite(selected, chainWide = false)
+                                            }
                                         }
                                     )
                                 }
@@ -427,6 +492,45 @@ internal fun MainScreen(
                         }
                     }
                 }
+            }
+        }
+
+        favoritePrompt?.let { target ->
+            val chain = viewModel.chainOf(target)
+            if (chain == null) {
+                favoritePrompt = null
+            } else {
+                val branchCount = viewModel.chainShopCount(chain)
+                AlertDialog(
+                    onDismissRequest = { favoritePrompt = null },
+                    title = { Text("お気に入りに登録") },
+                    text = {
+                        Text(
+                            "$chain はチェーン店です。系列店すべて（$branchCount 店舗）をまとめて登録しますか？" +
+                                "\n\nまとめて登録すると、現在地から一番近い系列店が自動で表示されます。"
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                viewModel.toggleFavorite(target, chainWide = true)
+                                favoritePrompt = null
+                            }
+                        ) {
+                            Text("系列店すべて")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                viewModel.toggleFavorite(target, chainWide = false)
+                                favoritePrompt = null
+                            }
+                        ) {
+                            Text("この店舗のみ")
+                        }
+                    }
+                )
             }
         }
 
@@ -501,8 +605,15 @@ private fun ShopContent(
     currentDrawableId: Int,
     arrowRotation: Float,
     isWithinRadius: Boolean,
+    displaySource: ShopDisplaySource,
+    favoriteFirst: Boolean,
+    isFavorite: Boolean,
     onImageClick: () -> Unit,
-    onOpenMap: () -> Unit
+    onOpenMap: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onSelectNearest: () -> Unit,
+    onSelectFavoriteFirst: () -> Unit,
+    onOpenFavorites: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -536,8 +647,17 @@ private fun ShopContent(
             }
         }
 
+        val sourceLabel = when (displaySource) {
+            ShopDisplaySource.MANUAL -> "選択中の店舗"
+            ShopDisplaySource.FAVORITE -> "お気に入りの店舗"
+            ShopDisplaySource.NEAREST -> "最寄り店舗"
+        }
         Text(
-            text = if (isWithinRadius) "目の前の店舗" else "最寄り店舗 ・ 写真の上側がお店の方向",
+            text = if (isWithinRadius) {
+                "目の前の店舗"
+            } else {
+                "$sourceLabel ・ 写真の上側がお店の方向"
+            },
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -545,21 +665,58 @@ private fun ShopContent(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        Text(
-            text = shop.name,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = shop.name,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(horizontal = 8.dp)
+            )
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = if (isFavorite) "お気に入りから外す" else "お気に入りに登録",
+                    tint = if (isFavorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+            IconButton(onClick = onOpenFavorites) {
+                Icon(
+                    imageVector = Icons.Filled.List,
+                    contentDescription = "お気に入り一覧"
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         CategoryChip(category = shop.category)
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 表示の切り替え（お気に入り優先 / 最寄り優先）。どちらもその場で切り替えられる。
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = favoriteFirst && displaySource != ShopDisplaySource.MANUAL,
+                onClick = onSelectFavoriteFirst,
+                label = { Text("お気に入り優先", style = MaterialTheme.typography.labelMedium) }
+            )
+            FilterChip(
+                selected = !favoriteFirst || displaySource == ShopDisplaySource.MANUAL,
+                onClick = onSelectNearest,
+                label = { Text("最寄り優先", style = MaterialTheme.typography.labelMedium) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         FilledTonalButton(
             onClick = onOpenMap,
@@ -810,8 +967,11 @@ private fun TitleText(
 @Composable
 private fun NearbyShopsList(
     shops: List<ShopInfo>,
+    selectedName: String?,
     onShopClick: (ShopInfo) -> Unit,
-    onShopReport: (ShopInfo) -> Unit
+    onOpenMap: (ShopInfo) -> Unit,
+    onShopReport: (ShopInfo) -> Unit,
+    onShopFavorite: (ShopInfo) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -833,7 +993,14 @@ private fun NearbyShopsList(
             shops.forEachIndexed { index, shop ->
                 ElevatedCard(
                     onClick = { onShopClick(shop) },
-                    modifier = Modifier.width(160.dp)
+                    modifier = Modifier.width(180.dp),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = if (shop.name == selectedName) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                    )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
@@ -846,13 +1013,37 @@ private fun NearbyShopsList(
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f)
-                            )
+                        Text(
+                            text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            IconButton(
+                                onClick = { onShopFavorite(shop) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.StarBorder,
+                                    contentDescription = "${shop.name} をお気に入りに登録",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onOpenMap(shop) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.LocationOn,
+                                    contentDescription = "${shop.name} を地図アプリで開く",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                             IconButton(
                                 onClick = { onShopReport(shop) },
                                 modifier = Modifier.size(28.dp)
