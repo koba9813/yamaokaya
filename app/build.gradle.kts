@@ -129,6 +129,9 @@ dependencies {
     // ViewModel Compose
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
+    // osmdroid（OpenStreetMap タイルの地図表示）
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
+
     // WorkManager（アップデートの定期チェックと通知）
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 

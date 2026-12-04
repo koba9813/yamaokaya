@@ -33,6 +33,16 @@
 出典（© OpenStreetMap contributors）とライセンスへのリンクをアプリ内の Information ページと
 このファイルに表示しています。データを改変して再配布する場合は、同じく ODbL 1.0 で提供してください。
 
+## ライブラリ
+
+| ライブラリ | 用途 | 権利者 | ライセンス |
+| --- | --- | --- | --- |
+| [osmdroid](https://github.com/osmdroid/osmdroid) | 地図表示（OpenStreetMap タイル） | osmdroid contributors | [Apache License 2.0](app/src/main/assets/licenses/Apache-2.0.txt) |
+
+地図タイルは OpenStreetMap のタイルサーバー（tile.openstreetmap.org）から取得し、
+地図上に「© OpenStreetMap contributors」を表示しています。タイルの利用条件は
+[OpenStreetMap Foundation のタイル利用ポリシー](https://operations.osmfoundation.org/policies/tiles/) に従います。
+
 ## 商標
 
 「山岡家」をはじめとする店舗名・商標・ロゴの権利は、それぞれの権利者に帰属します。

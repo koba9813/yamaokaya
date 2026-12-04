@@ -7,12 +7,13 @@ Features:
 - The display changes to "Ramen is Koko" within 50 m of a shop
 - Persistent notification with the nearest shop distance (background location)
 - Home screen widgets (standard / compact / minimal)
+- Maps: a freely pan and zoomable OpenStreetMap map with pins on nearby shops
 - Three themes (dark / light / red) and two fonts
 
 What you get:
 - Over 15,000 ramen shops in Japan bundled offline (derived from OpenStreetMap)
 - No Google Play Services required
-- No ads or analytics. Your location never leaves the device
+- No ads or analytics. Your location is never sent anywhere (except map tile requests in Maps)
 - Theme and notification settings can be moved to another device as a ZIP file
 
 Notes:

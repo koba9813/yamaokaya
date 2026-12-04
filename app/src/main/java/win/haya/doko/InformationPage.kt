@@ -111,7 +111,7 @@ internal fun InformationPage(
                     icon = Icons.Filled.Map,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Maps（地図）",
-                    body = "現在地を中心に、周辺の店舗をドットで表示します。表示範囲は 500m〜30km から選べ、ドラッグで移動、タップで店舗名・距離・方角と地図アプリの導線を表示します。"
+                    body = "OpenStreetMap の地図を自由に動かせます。表示範囲に入っている店舗にピンが立ち、タップすると店舗名・距離・方角と地図アプリの導線を表示します。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Search,
@@ -147,7 +147,7 @@ internal fun InformationPage(
                     icon = Icons.Filled.LocationOn,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "位置情報",
-                    body = "最寄り店舗の距離・方角の表示と、店舗への接近通知に使います。端末の外へ送信しません。"
+                    body = "最寄り店舗の距離・方角の表示と、店舗への接近通知に使います。位置情報そのものを外部へ送信しません。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Notifications,

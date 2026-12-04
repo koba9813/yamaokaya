@@ -148,7 +148,6 @@ internal fun MainScreen(
         showMaps -> {
             MapsScreen(
                 currentCoordinates = viewModel.currentCoordinates.value,
-                headingDegrees = headingDegrees,
                 onClose = { showMaps = false }
             )
             return

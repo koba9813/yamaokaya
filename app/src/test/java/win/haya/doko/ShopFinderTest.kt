@@ -62,6 +62,48 @@ class ShopFinderTest {
     }
 
     @Test
+    fun findShopsInBounds_returnsOnlyShopsInsideTheBox() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ShopFinder.load(context)
+
+        // 東京駅周辺の約 2km 四方
+        val bounds = ShopBounds(
+            minLat = 35.6720,
+            minLon = 139.7560,
+            maxLat = 35.6900,
+            maxLon = 139.7780
+        )
+        val shops = ShopFinder.findShopsInBounds(bounds, limit = 100)
+
+        assertTrue(shops.isNotEmpty())
+        shops.forEach { shop ->
+            assertTrue(shop.coordinates.lat in bounds.minLat..bounds.maxLat)
+            assertTrue(shop.coordinates.lon in bounds.minLon..bounds.maxLon)
+        }
+    }
+
+    @Test
+    fun findShopsInBounds_respectsLimit() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ShopFinder.load(context)
+
+        val japan = ShopBounds(minLat = 24.0, minLon = 122.0, maxLat = 46.0, maxLon = 154.0)
+        val shops = ShopFinder.findShopsInBounds(japan, limit = 20)
+
+        assertEquals(20, shops.size)
+    }
+
+    @Test
+    fun findShopsInBounds_returnsEmptyOutsideJapan() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ShopFinder.load(context)
+
+        val london = ShopBounds(minLat = 51.4, minLon = -0.2, maxLat = 51.6, maxLon = 0.0)
+
+        assertTrue(ShopFinder.findShopsInBounds(london).isEmpty())
+    }
+
+    @Test
     fun findNearestShops_treatsNonPositiveLimitAsOne() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ShopFinder.load(context)

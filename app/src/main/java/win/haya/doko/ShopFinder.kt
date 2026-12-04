@@ -75,6 +75,40 @@ object ShopFinder {
     }
 
     /**
+     * 地図の表示範囲に入る店舗を返す（最大 [limit] 件）。
+     *
+     * 店舗リストは緯度の昇順なので、緯度で範囲を二分探索してから経度で絞る。
+     * 件数が多い場合は範囲の中心に近い順に [limit] 件まで返す。
+     */
+    fun findShopsInBounds(bounds: ShopBounds, limit: Int = 500): List<RegisteredShop> {
+        if (shops.isEmpty() || limit <= 0) return emptyList()
+
+        var low = 0
+        var high = shops.size
+        while (low < high) {
+            val mid = (low + high) / 2
+            if (shops[mid].coordinates.lat < bounds.minLat) low = mid + 1 else high = mid
+        }
+
+        val matched = ArrayList<RegisteredShop>()
+        var index = low
+        while (index < shops.size && shops[index].coordinates.lat <= bounds.maxLat) {
+            val shop = shops[index]
+            if (shop.coordinates.lon in bounds.minLon..bounds.maxLon) matched.add(shop)
+            index++
+        }
+
+        if (matched.size <= limit) return matched
+
+        val centerLat = (bounds.minLat + bounds.maxLat) / 2.0
+        val centerLon = (bounds.minLon + bounds.maxLon) / 2.0
+        val center = Coordinates(centerLat, centerLon)
+        return matched
+            .sortedBy { calculateDistanceMeters(center, it.coordinates) }
+            .take(limit)
+    }
+
+    /**
      * TSV（`緯度<TAB>経度<TAB>店名`）を店舗リストに変換する。
      * `#` で始まる行と空行は無視し、解釈できない行は読み飛ばす。
      */

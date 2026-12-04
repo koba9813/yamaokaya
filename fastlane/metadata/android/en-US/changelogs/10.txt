@@ -3,4 +3,5 @@ V.beta4.0
 - Shop data rebuilt from OpenStreetMap with over 15,000 shops
 - Removed stamp rally, photo gallery, and in-app camera to focus on distance and direction
 - Backups now cover settings only (theme, font, notifications)
+- Added a Maps page: a freely pannable OpenStreetMap map with shop pins
 - Renamed the "Yamaokaya" theme to "Red"
