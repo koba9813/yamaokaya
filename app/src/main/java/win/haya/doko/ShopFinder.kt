@@ -126,6 +126,32 @@ object ShopFinder {
     }
 
     /**
+     * 店名の部分一致で店舗を探す（Maps の検索用）。
+     *
+     * [current] を渡すと近い順、渡さなければ名前順で返す。
+     */
+    fun searchByName(
+        query: String,
+        current: Coordinates? = null,
+        limit: Int = 8,
+        category: String? = null
+    ): List<RegisteredShop> {
+        val keyword = query.trim()
+        if (keyword.isEmpty() || limit <= 0) return emptyList()
+
+        val matched = shops.asSequence()
+            .filter { it.name.contains(keyword, ignoreCase = true) }
+            .filter { category == null || it.category == category }
+            .take(if (current == null) limit else Int.MAX_VALUE)
+            .toList()
+
+        if (current == null) return matched.take(limit)
+        return matched
+            .sortedBy { calculateDistanceMeters(current, it.coordinates) }
+            .take(limit)
+    }
+
+    /**
      * 店名からチェーン名を求める。チェーンでなければ null。
      *
      * まず既知のチェーン名（[KNOWN_CHAINS]）で判定し、当てはまらなければ

@@ -152,7 +152,7 @@ internal fun MainScreen(
 
                 AppScreen.Maps -> MapsScreen(
                     currentCoordinates = viewModel.currentCoordinates.value,
-                    isFavorite = { shop -> viewModel.isFavorite(shop) },
+                    favorites = viewModel.favoriteLookup.value,
                     onFavoriteRequest = requestFavorite,
                     onReportShop = { shop -> screen = AppScreen.ShopReport(shop) },
                     onClose = { screen = AppScreen.Main }
@@ -724,7 +724,7 @@ private fun ShopContent(
 
 /** 二郎系 / 家系 / 醤油 などのカテゴリを表す小さなチップ。 */
 @Composable
-private fun CategoryChip(category: String) {
+internal fun CategoryChip(category: String) {
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.secondaryContainer

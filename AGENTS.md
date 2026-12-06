@@ -104,12 +104,21 @@
 ## 実装済み: Maps ページ
 
 - メイン画面右上の地図アイコンから `MapsScreen` を開く（中央のラーメン画像＝矢印は従来どおり）
+- **UI 構成（全面刷新済み）**: 地図を全面に置き、その上に
+  - 上部: 検索ピル（タップで店名検索に展開、`ShopFinder.searchByName` の結果から選ぶとその店舗へジャンプ）＋ 絞り込みボタン（有効時は色が変わる）
+  - 絞り込みは `ModalBottomSheet`（カテゴリのチップ＋「お気に入りだけ表示」スイッチ）。常時チップ行を出さない
+  - 中央右: 拡大 / 縮小を 1 つの角丸サーフェスにまとめた縦並び
+  - 左下: 表示件数・適用中の絞り込み・出典（`© OpenStreetMap contributors`）。ローディング中はインジケータ
+  - 右下: 現在地へ（上部アプリバーのアイコンで現在地追従をオン/オフ）
+  - 下部: 選択店舗のカード（店名・カテゴリ・距離・方角、地図アプリ / お気に入り / 地図の中心へ / 情報の誤りを申請、閉じる）
+  - 範囲内に 0 件のときは案内カード（縮小 or 絞り込み変更）
+- お気に入りの店舗は星つきのピン（`res/drawable/ic_map_pin_favorite.xml`）。判定は `FavoriteLookup`（チェーン名と単店キーの集合）で行い、ピン描画のたびに設定を読み直さない
 - osmdroid 6.1.20 で OpenStreetMap のラスタータイル（`TileSourceFactory.MAPNIK`）を表示。自由にパン・ズームできる
 - 表示範囲（`MapView.boundingBox`）に入る店舗だけにピンを立てる。`ShopFinder.findShopsInBounds` が緯度で二分探索して経度で絞り、密集時は範囲中心に近い順に最大 250 件
 - 地図の移動・ズームは `DelayedMapListener` → `refreshTick` → `LaunchedEffect`（220ms 待ち）でデバウンスしてピンを更新
 - ピンのタップで店舗名・距離・方角と「地図アプリで開く」「お気に入り」「修正申請」をカード表示
 - 現在地は `Polygon.pointsAsCircle`（半径 30m）の円、選択中の店舗は赤い円（25m）で強調し、選択時は地図をその店舗へ寄せてズーム 16 以上にする
-- 右下に拡大 / 縮小 / 現在地へ の 3 ボタンを縦に配置
+- `FavoriteLookup`（`Favorites.kt`）がお気に入り判定の索引。`MainViewModel.favoriteLookup` 経由で Maps に渡す
 - タイルのキャッシュは `cacheDir/osmdroid` に置き、外部ストレージは使わない（`configureOsmdroid`）。User-Agent にアプリ名とリポジトリ URL を設定
 - 地図上に「© OpenStreetMap contributors」を常時表示。`ACCESS_NETWORK_STATE` は osmdroid の接続判定用
 - 地図タイルを取得するのは Maps を開いている間だけ。現在地そのものは送信されない（README のプライバシー表に明記）

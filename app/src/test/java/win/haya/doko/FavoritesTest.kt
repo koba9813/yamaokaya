@@ -103,6 +103,33 @@ class FavoritesTest {
     }
 
     @Test
+    fun lookup_matchesChainAndSingleShop() {
+        val shop = Coordinates(36.0, 140.0)
+        val lookup = FavoriteLookup.of(
+            listOf(
+                FavoriteShop.ofChain("山岡家", "山岡家 水戸店", "家系"),
+                FavoriteShop.ofShop("麺屋 いろは", shop, "その他")
+            )
+        )
+
+        assertTrue(lookup.contains("山岡家 牛久店", Coordinates(35.9, 140.1)))
+        assertTrue(lookup.contains("麺屋 いろは", shop))
+        assertFalse(lookup.contains("麺屋 いろは", Coordinates(36.5, 140.5)))
+        assertFalse(lookup.contains("幸楽苑 土浦店", shop))
+        assertTrue(FavoriteLookup.EMPTY.isEmpty)
+    }
+
+    @Test
+    fun searchByName_findsShopsByPartialName() {
+        val query = ShopFinder.searchByName("山岡家", current = Coordinates(36.0, 140.0), limit = 5)
+
+        assertTrue(query.isNotEmpty())
+        assertTrue(query.all { it.name.contains("山岡家") })
+        assertEquals(query.sortedBy { ShopFinder.toShopInfo(it, Coordinates(36.0, 140.0)).distanceMeters }, query)
+        assertTrue(ShopFinder.searchByName("   ").isEmpty())
+    }
+
+    @Test
     fun favoriteKeys_distinguishChainAndShop() {
         val chain = FavoriteShop.ofChain("山岡家", "山岡家 水戸店", "家系")
         val shop = FavoriteShop.ofShop("山岡家 水戸店", Coordinates(36.0, 140.0), "家系")

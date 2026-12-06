@@ -39,6 +39,33 @@ data class FavoriteShop(
 }
 
 /**
+ * お気に入りの判定を速くするための索引。
+ *
+ * 地図のピンを描くたびに設定を読み直さないよう、チェーン名と単店キーだけを持つ。
+ */
+class FavoriteLookup(
+    private val chains: Set<String>,
+    private val singleKeys: Set<String>
+) {
+    fun contains(name: String, coordinates: Coordinates): Boolean {
+        val chain = ShopFinder.chainOf(name)
+        if (chain != null && chain in chains) return true
+        return FavoriteShop.ofShop(name, coordinates, DEFAULT_SHOP_CATEGORY).key in singleKeys
+    }
+
+    val isEmpty: Boolean get() = chains.isEmpty() && singleKeys.isEmpty()
+
+    companion object {
+        val EMPTY = FavoriteLookup(emptySet(), emptySet())
+
+        fun of(favorites: List<FavoriteShop>): FavoriteLookup = FavoriteLookup(
+            chains = favorites.mapNotNull { it.chain }.toSet(),
+            singleKeys = favorites.filterNot { it.isChain }.map { it.key }.toSet()
+        )
+    }
+}
+
+/**
  * お気に入りの保存。
  *
  * 設定のバックアップ対象（テーマなど）とは別に、`favorites` に保存する。

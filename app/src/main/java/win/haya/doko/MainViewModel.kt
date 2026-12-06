@@ -48,6 +48,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _resolvedFavorites = mutableStateOf<Map<String, ShopInfo>>(emptyMap())
     val resolvedFavorites: State<Map<String, ShopInfo>> = _resolvedFavorites
 
+    /** ピンの描画で使うお気に入り判定の索引（設定を毎回読み直さないため）。 */
+    private val _favoriteLookup = mutableStateOf(FavoriteLookup.of(favoriteStore.favorites()))
+    val favoriteLookup: State<FavoriteLookup> = _favoriteLookup
+
     private val _favoriteFirst = mutableStateOf(favoriteStore.isFavoriteFirst)
     val favoriteFirst: State<Boolean> = _favoriteFirst
 
@@ -194,6 +198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun refreshFavorites(current: Coordinates) {
         val favorites = favoriteStore.favorites()
         _favorites.value = favorites
+        _favoriteLookup.value = FavoriteLookup.of(favorites)
         val resolved = favorites.mapNotNull { favorite ->
             resolveFavorite(favorite, current)?.let { favorite.key to it }
         }
