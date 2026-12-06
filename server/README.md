@@ -1,7 +1,13 @@
-# フィードバック API（開発者へのメッセージ・店舗情報の修正申請）
+# サーバー（フィードバック API / Susutter API）
 
-アプリから開発者へ直接メッセージを送り、店舗情報の修正申請を受け付けるための小さな API サーバーです。
-Python 3.10+ の標準ライブラリだけで動き、追加パッケージは要りません。
+アプリの開発者側サーバーです。2 つの独立したサービスで構成しています。
+
+| サービス | 役割 | 実装 | 依存 |
+| --- | --- | --- | --- |
+| フィードバック API（`ramen_feedback_api.py`） | 開発者へのメッセージ・店舗情報の修正申請・管理画面 | Python 3.10+ 標準ライブラリのみ | なし |
+| Susutter API（`susutter_api.py`） | ラーメン写真の SNS（パスキー認証・投稿・フィード） | Python 3.10+ | `webauthn`、`Pillow` |
+
+以下、前半がフィードバック API、後半（[Susutter API](#susutter-apiラーメン写真の-sns)）が Susutter の説明です。
 
 ## できること
 
@@ -135,6 +141,98 @@ python3 admin.py threads
 python3 admin.py reply <thread_id> "返信内容"
 python3 admin.py export --out reports.tsv
 ```
+
+## Susutter API（ラーメン写真の SNS）
+
+アプリの付属 SNS「Susutter」用の API です。`susutter_api.py` は標準ライブラリ + `webauthn` + `Pillow`
+だけで動き、フィードバック API とは別プロセス・別 DB で動きます（既定 `127.0.0.1:8791`）。
+
+- **認証はパスキー（WebAuthn）だけ**。パスワード・メールアドレス・電話番号は扱いません
+  - 登録・ログインとも discoverable credential（resident key）+ user verification 必須
+  - challenge は DB に 1 回だけ・5 分で失効、attestation は none
+  - セッショントークンは `secrets.token_urlsafe(32)` をクライアントへ返し、DB には SHA-256 だけ保存（30 日）
+- **閲覧もログイン必須**。フィードも画像も `Authorization: Bearer` が無いと 401 を返します
+- **画像はサーバーで 1 回だけ再エンコード**（最大 2048px / JPEG q=90、EXIF を除去）し、480px のサムネイルを作ります
+  - 元データは `SUSUTTER_MEDIA`（既定 `~/.local/share/susutter/media/`）に `<id>.jpg` / `<id>_thumb.jpg` として保存
+- 1 ユーザーあたりの投稿数は 1 時間・1 日単位で制限しています
+
+### API
+
+| メソッド | パス | 内容 |
+| --- | --- | --- |
+| GET | `/health` | 稼働確認 |
+| GET | `/.well-known/assetlinks.json` | Android のパスキー用 Digital Asset Links |
+| POST | `/api/v1/register/options` | 登録用の `session_id` と `publicKey`（CredentialCreationOptions） |
+| POST | `/api/v1/register/verify` | attestation を検証し、`token` と `user` を返す |
+| POST | `/api/v1/login/options` | ログイン用の `session_id` と `publicKey`（CredentialRequestOptions） |
+| POST | `/api/v1/login/verify` | assertion を検証し、`token` と `user` を返す |
+| GET | `/api/v1/me` | ログイン中のユーザー |
+| GET | `/api/v1/posts?limit=&before=` | フィード（新しい順、`likes` / `liked` / `mine` つき） |
+| POST | `/api/v1/posts` | 投稿の作成（`shop_name`、`category`、`caption`、`lat`、`lon`）。`post_id` を返す |
+| POST | `/api/v1/posts/{id}/image` | 画像本体（`image/jpeg` か `image/png` を raw で、12MB まで） |
+| POST | `/api/v1/posts/{id}/like` | いいね（`likes` を返す） |
+| DELETE | `/api/v1/posts/{id}/like` | いいねを取り消す |
+| DELETE | `/api/v1/posts/{id}` | 自分の投稿を削除 |
+| POST | `/api/v1/logout` | トークンを失効 |
+| GET | `/media/{id}.jpg` | 画像本体（Bearer 必須、`private, immutable`） |
+| GET | `/media/{id}_thumb.jpg` | サムネイル（Bearer 必須） |
+
+### パスキーの origin と assetlinks（重要）
+
+Android の Credential Manager が作る `clientDataJSON.origin` は、Web のドメインではなく
+`android:apk-key-hash:<base64url(sha256(署名証明書))>` です。サーバーは `SUSUTTER_ORIGINS` に
+カンマ区切りで複数の origin を許可しています（既定は `https://susutter.haya.win` と debug / release の 2 つ）。
+
+| ビルド | origin |
+| --- | --- |
+| デバッグ | `android:apk-key-hash:4EDgLHpkKDnXTD1RE5_ib8cC_umM_VGYrpf4tFtxJr8` |
+| リリース | `android:apk-key-hash:TEcs1aGGbH4e9M-WqHxrnrZCeohJg_ZuUQEvm1LMuVM` |
+
+`/.well-known/assetlinks.json` は `SUSUTTER_APP_PACKAGE` / `SUSUTTER_APP_CERT_SHA256` から生成します。
+debug と release の証明書 SHA-256（コロン区切り）を両方載せておくと、どちらの APK でも登録・ログインできます。
+アプリが入れ替わった（署名鍵を変えた）場合は、ここを更新しないとパスキーが動きません。
+
+### 配置（自宅サーバー）
+
+```bash
+sudo apt install -y python3-venv        # 未導入なら
+ssh home 'mkdir -p ~/susutter ~/.local/share/susutter/media ~/.config'
+scp server/susutter_api.py home:~/susutter/
+ssh home 'python3 -m venv ~/susutter/venv && ~/susutter/venv/bin/pip install webauthn Pillow'
+ssh home 'umask 077 && cat > ~/.config/susutter.env' <<'EOF'
+SUSUTTER_DB=/home/<user>/.local/share/susutter/susutter.db
+SUSUTTER_MEDIA=/home/<user>/.local/share/susutter/media
+SUSUTTER_HOST=127.0.0.1
+SUSUTTER_PORT=8791
+SUSUTTER_RP_ID=susutter.haya.win
+SUSUTTER_ORIGIN=https://susutter.haya.win
+SUSUTTER_ORIGINS=https://susutter.haya.win,android:apk-key-hash:...（debug と release）
+SUSUTTER_APP_PACKAGE=win.haya.doko
+SUSUTTER_APP_CERT_SHA256=<debug の SHA-256>,<release の SHA-256>
+EOF
+scp server/susutter-api.user.service home:~/.config/systemd/user/susutter-api.service
+ssh home 'systemctl --user daemon-reload && systemctl --user enable --now susutter-api'
+```
+
+公開は既存のトンネル（`ramen-api`）に ingress を 1 行足すだけです。
+
+```yaml
+# ~/.cloudflared/config.yml
+ingress:
+  - hostname: ramen-api.haya.win
+    service: http://localhost:8789
+  - hostname: susutter.haya.win
+    service: http://localhost:8791
+  - service: http_status:404
+```
+
+```bash
+cloudflared tunnel route dns ramen-api susutter.haya.win
+ssh home 'systemctl --user restart cloudflared-ramen-api'
+```
+
+アプリ側の接続先は `app/build.gradle.kts` の `SUSUTTER_BASE_URL`（既定 `https://susutter.haya.win`）。
+ドメインを変えるときは `SUSUTTER_RP_ID` / `SUSUTTER_ORIGINS` / assetlinks も同時に更新します。
 
 ## テスト
 
