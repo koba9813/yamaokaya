@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,26 +31,19 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,8 +54,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,14 +73,15 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.DelayedMapListener
+import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polygon
 import java.io.File
 
 /** 一度に立てるピンの上限。超えたときは近い順に間引く。 */
@@ -95,17 +95,12 @@ private const val DEFAULT_ZOOM = 5.0
 private const val CURRENT_LOCATION_ZOOM = 15.0
 private const val SELECTED_ZOOM = 16.0
 
-/** 現在地・選択中の店舗を示す円の半径（m）。 */
-private const val CURRENT_LOCATION_RADIUS_METERS = 30.0
-private const val SELECTED_SHOP_RADIUS_METERS = 25.0
-
 /**
  * 店舗を地図で探す画面。
  *
  * 地図を全面に置き、上に検索と絞り込み、右下に拡大縮小と現在地、
  * 下に選択中の店舗のカードを重ねる。お気に入りの店舗は星つきのピンで表示する。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MapsScreen(
     currentCoordinates: Coordinates?,
@@ -115,8 +110,10 @@ internal fun MapsScreen(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    val pinIcon = remember { ContextCompat.getDrawable(context, R.drawable.ic_map_pin) }
-    val favoritePinIcon = remember { ContextCompat.getDrawable(context, R.drawable.ic_map_pin_favorite) }
+    val currentLocationIcon =
+        remember { ContextCompat.getDrawable(context, R.drawable.ic_map_current_location) }
+    val selectedShopIcon =
+        remember { ContextCompat.getDrawable(context, R.drawable.ic_map_shop_ring) }
 
     var mapView by remember { mutableStateOf<MapView?>(null) }
     // 地図に置いたピン（Compose の再描画には使わないので通常のリストで保持する）
@@ -130,16 +127,21 @@ internal fun MapsScreen(
     var selectedShop by remember { mutableStateOf<RegisteredShop?>(null) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
-    var filterSheetOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var followLocation by remember { mutableStateOf(false) }
     var hasCentered by remember { mutableStateOf(false) }
 
-    var currentLocationCircle by remember { mutableStateOf<Polygon?>(null) }
-    var selectedShopCircle by remember { mutableStateOf<Polygon?>(null) }
+    var currentLocationMarker by remember { mutableStateOf<Marker?>(null) }
+    var selectedShopMarker by remember { mutableStateOf<Marker?>(null) }
+    // 店舗カードの実測の高さ（地図上のボタンがカードに隠れないようにするため）
+    var cardHeightPx by remember { mutableIntStateOf(0) }
 
     val categories = remember { ShopFinder.getCategories() }
+    val density = LocalDensity.current
+    val controlsBottomPadding = with(density) {
+        (if (selectedShop != null) cardHeightPx + 24.dp.toPx() else 16.dp.toPx()).toDp()
+    }
 
     fun shopInfoOf(shop: RegisteredShop): ShopInfo =
         ShopFinder.toShopInfo(shop, currentCoordinates ?: shop.coordinates)
@@ -170,23 +172,19 @@ internal fun MapsScreen(
         view.controller.animateTo(GeoPoint(location.lat, location.lon))
     }
 
-    // 現在地を円で示す
+    // 現在地を青い点で示す
     LaunchedEffect(currentCoordinates, mapView) {
         val view = mapView ?: return@LaunchedEffect
         val location = currentCoordinates ?: return@LaunchedEffect
-        val circle = currentLocationCircle ?: Polygon(view).apply {
-            fillColor = 0x332196F3
-            outlinePaint.color = 0x882196F3.toInt()
-            outlinePaint.strokeWidth = 2f
-            setOnClickListener { _, _, _ -> false }
+        val marker = currentLocationMarker ?: Marker(view).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            icon = currentLocationIcon
+            setOnMarkerClickListener { _, _ -> false }
         }
-        circle.points = Polygon.pointsAsCircle(
-            GeoPoint(location.lat, location.lon),
-            CURRENT_LOCATION_RADIUS_METERS
-        )
-        if (currentLocationCircle == null) {
-            view.overlays.add(0, circle)
-            currentLocationCircle = circle
+        marker.position = GeoPoint(location.lat, location.lon)
+        if (currentLocationMarker == null) {
+            view.overlays.add(marker)
+            currentLocationMarker = marker
         }
         view.invalidate()
     }
@@ -196,25 +194,21 @@ internal fun MapsScreen(
         val view = mapView ?: return@LaunchedEffect
         val shop = selectedShop
         if (shop == null) {
-            selectedShopCircle?.let { view.overlays.remove(it) }
-            selectedShopCircle = null
+            selectedShopMarker?.let { view.overlays.remove(it) }
+            selectedShopMarker = null
             view.invalidate()
             return@LaunchedEffect
         }
 
-        val border = selectedShopCircle ?: Polygon(view).apply {
-            fillColor = 0x33D71920
-            outlinePaint.color = 0xCCD71920.toInt()
-            outlinePaint.strokeWidth = 3f
-            setOnClickListener { _, _, _ -> false }
+        val marker = selectedShopMarker ?: Marker(view).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            icon = selectedShopIcon
+            setOnMarkerClickListener { _, _ -> false }
         }
-        border.points = Polygon.pointsAsCircle(
-            GeoPoint(shop.coordinates.lat, shop.coordinates.lon),
-            SELECTED_SHOP_RADIUS_METERS
-        )
-        if (selectedShopCircle == null) {
-            view.overlays.add(border)
-            selectedShopCircle = border
+        marker.position = GeoPoint(shop.coordinates.lat, shop.coordinates.lon)
+        if (selectedShopMarker == null) {
+            view.overlays.add(marker)
+            selectedShopMarker = marker
         }
         view.controller.animateTo(GeoPoint(shop.coordinates.lat, shop.coordinates.lon))
         if (view.zoomLevelDouble < SELECTED_ZOOM) view.controller.setZoom(SELECTED_ZOOM)
@@ -247,10 +241,15 @@ internal fun MapsScreen(
         view.overlays.removeAll(activeMarkers)
         activeMarkers.clear()
         shops.forEach { shop ->
+            // Drawable を使い回すと各ピンの当たり判定の矩形が上書きされてしまうため、1 本ずつ複製する
+            val isFavorite = favorites.contains(shop.name, shop.coordinates)
             val marker = Marker(view).apply {
                 position = GeoPoint(shop.coordinates.lat, shop.coordinates.lon)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                icon = if (favorites.contains(shop.name, shop.coordinates)) favoritePinIcon else pinIcon
+                icon = ContextCompat.getDrawable(
+                    context,
+                    if (isFavorite) R.drawable.ic_map_pin_favorite else R.drawable.ic_map_pin
+                )?.mutate()
                 title = shop.name
                 setOnMarkerClickListener { _, _ ->
                     selectedShop = shop
@@ -271,8 +270,9 @@ internal fun MapsScreen(
         val view = mapView
         view?.onResume()
         onDispose {
+            // onDetach() は呼ばない。画面遷移の途中で呼ばれると osmdroid が内部の
+            // MapViewRepository を破棄してしまい、以降のピン生成が NPE になる。
             view?.onPause()
-            view?.onDetach()
         }
     }
 
@@ -284,124 +284,149 @@ internal fun MapsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Maps",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                configureOsmdroid(viewContext)
+                val initial = currentCoordinates ?: DEFAULT_MAP_CENTER
+                val initialZoom =
+                    if (currentCoordinates != null) CURRENT_LOCATION_ZOOM else DEFAULT_ZOOM
+                MapView(viewContext).apply {
+                    // 既定ではウィンドウから外れた時点で内部リポジトリを破棄してしまい、
+                    // 画面遷移中に detach/attach されると以降のピン生成が NPE になる
+                    setDestroyMode(false)
+                    setTileSource(TileSourceFactory.MAPNIK)
+                    setMultiTouchControls(true)
+                    setUseDataConnection(true)
+                    // 何も無い所をタップしたら店舗カードを閉じる（ピンのタップはピンが受け取る）
+                    overlays.add(
+                        0,
+                        MapEventsOverlay(object : MapEventsReceiver {
+                            override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
+                                selectedShop = null
+                                return false
+                            }
+
+                            override fun longPressHelper(p: GeoPoint): Boolean = false
+                        })
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
+                    // レイアウト前はズーム変更が反映されないことがあるため、初回レイアウト後に適用する
+                    post {
+                        controller.setZoom(initialZoom)
+                        controller.setCenter(GeoPoint(initial.lat, initial.lon))
+                    }
+                    addMapListener(
+                        DelayedMapListener(
+                            object : MapListener {
+                                override fun onScroll(event: ScrollEvent?): Boolean {
+                                    refreshTick++
+                                    return false
+                                }
+
+                                override fun onZoom(event: ZoomEvent?): Boolean {
+                                    refreshTick++
+                                    return false
+                                }
+                            },
+                            200
+                        )
+                    )
+                    onResume()
+                }.also { view ->
+                    mapView = view
+                    refreshTick++
+                }
+            }
+        )
+
+        // 上: 戻る・検索・カテゴリ
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    tonalElevation = 3.dp,
+                    shadowElevation = 3.dp
+                ) {
+                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "閉じる"
                         )
                     }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            followLocation = !followLocation
-                            if (followLocation) {
-                                currentCoordinates?.let { location ->
-                                    mapView?.controller?.animateTo(GeoPoint(location.lat, location.lon))
-                                }
-                            }
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MyLocation,
-                            contentDescription = if (followLocation) "現在地への追従をやめる" else "現在地に追従する",
-                            tint = if (followLocation) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    }
                 }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { viewContext ->
-                    configureOsmdroid(viewContext)
-                    val initial = currentCoordinates ?: DEFAULT_MAP_CENTER
-                    val initialZoom =
-                        if (currentCoordinates != null) CURRENT_LOCATION_ZOOM else DEFAULT_ZOOM
-                    MapView(viewContext).apply {
-                        setTileSource(TileSourceFactory.MAPNIK)
-                        setMultiTouchControls(true)
-                        setUseDataConnection(true)
-                        // レイアウト前はズーム変更が反映されないことがあるため、初回レイアウト後に適用する
-                        post {
-                            controller.setZoom(initialZoom)
-                            controller.setCenter(GeoPoint(initial.lat, initial.lon))
-                        }
-                        addMapListener(
-                            DelayedMapListener(
-                                object : MapListener {
-                                    override fun onScroll(event: ScrollEvent?): Boolean {
-                                        refreshTick++
-                                        return false
-                                    }
 
-                                    override fun onZoom(event: ZoomEvent?): Boolean {
-                                        refreshTick++
-                                        return false
-                                    }
-                                },
-                                200
-                            )
-                        )
-                        onResume()
-                    }.also { view ->
-                        mapView = view
-                        refreshTick++
-                    }
-                }
-            )
-
-            // 上: 検索と絞り込み
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(12.dp)
-            ) {
-                SearchAndFilterRow(
+                SearchField(
+                    modifier = Modifier.weight(1f),
                     searchOpen = searchOpen,
                     searchQuery = searchQuery,
-                    filterActive = selectedCategory != null || favoritesOnly,
                     onOpenSearch = { searchOpen = true },
                     onQueryChange = { searchQuery = it },
                     onCloseSearch = {
                         searchOpen = false
                         searchQuery = ""
-                    },
-                    onOpenFilter = { filterSheetOpen = true }
+                    }
                 )
-
-                if (searchOpen && searchQuery.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SearchResults(
-                        results = searchResults,
-                        onSelect = { shop -> focusOn(shop) }
-                    )
-                }
             }
 
-            // 右上: 拡大 / 縮小
+            Spacer(modifier = Modifier.height(8.dp))
+
+            CategoryFilterRow(
+                categories = categories,
+                selectedCategory = selectedCategory,
+                favoritesOnly = favoritesOnly,
+                onSelectAll = {
+                    selectedCategory = null
+                    favoritesOnly = false
+                },
+                onSelectCategory = { category ->
+                    selectedCategory = if (selectedCategory == category) null else category
+                },
+                onToggleFavorites = { favoritesOnly = !favoritesOnly }
+            )
+
+            if (searchOpen && searchQuery.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                SearchResults(
+                    results = searchResults,
+                    onSelect = { shop -> focusOn(shop) }
+                )
+            }
+        }
+
+        // 左下: 件数・出典（カードが開いているときはカードの上へ）
+        MapStatus(
+            visibleCount = visibleCount,
+            isTruncated = isTruncated,
+            isLoading = isLoadingMarkers,
+            category = selectedCategory,
+            favoritesOnly = favoritesOnly,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 12.dp, bottom = controlsBottomPadding)
+        )
+
+        // 右下: 拡大 / 縮小 / 現在地へ（縦にまとめる）
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 12.dp, bottom = controlsBottomPadding),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             ZoomControls(
                 onZoomIn = {
                     mapView?.controller?.zoomIn()
@@ -410,194 +435,213 @@ internal fun MapsScreen(
                 onZoomOut = {
                     mapView?.controller?.zoomOut()
                     refreshTick++
-                },
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 12.dp)
+                }
             )
-
-            // 左下: 件数・出典
-            MapStatus(
-                visibleCount = visibleCount,
-                isTruncated = isTruncated,
-                isLoading = isLoadingMarkers,
-                category = selectedCategory,
-                favoritesOnly = favoritesOnly,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 12.dp, bottom = if (selectedShop != null) 236.dp else 16.dp)
-            )
-
-            // 右下: 現在地へ
-            FloatingActionButton(
-                onClick = {
-                    val location = currentCoordinates ?: return@FloatingActionButton
-                    followLocation = false
-                    mapView?.controller?.animateTo(GeoPoint(location.lat, location.lon))
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = if (selectedShop != null) 236.dp else 16.dp)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                tonalElevation = 3.dp,
+                shadowElevation = 3.dp
             ) {
-                Icon(
-                    imageVector = Icons.Filled.MyLocation,
-                    contentDescription = "現在地へ"
-                )
-            }
-
-            if (visibleCount == 0 && !isLoadingMarkers) {
-                EmptyMapHint(
-                    favoritesOnly = favoritesOnly,
-                    hasFilter = selectedCategory != null || favoritesOnly,
-                    onOpenFilter = { filterSheetOpen = true },
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 32.dp)
-                )
-            }
-
-            selectedShop?.let { shop ->
-                ShopSheet(
-                    shop = shop,
-                    distanceMeters = currentCoordinates?.let {
-                        calculateDistanceMeters(it, shop.coordinates)
-                    },
-                    bearingDegrees = currentCoordinates?.let {
-                        calculateBearing(it, shop.coordinates)
-                    },
-                    isFavorite = favorites.contains(shop.name, shop.coordinates),
-                    onOpenMap = {
-                        openCoordinatesInMapApp(context, shop.coordinates, shop.name)
-                    },
-                    onFavorite = { onFavoriteRequest(shopInfoOf(shop)) },
-                    onReport = { onReportShop(shopInfoOf(shop)) },
-                    onCenter = {
-                        mapView?.controller?.animateTo(
-                            GeoPoint(shop.coordinates.lat, shop.coordinates.lon)
-                        )
-                        if ((mapView?.zoomLevelDouble ?: 0.0) < SELECTED_ZOOM) {
-                            mapView?.controller?.setZoom(SELECTED_ZOOM)
+                IconButton(
+                    onClick = {
+                        followLocation = !followLocation
+                        if (followLocation) {
+                            currentCoordinates?.let { location ->
+                                mapView?.controller?.animateTo(GeoPoint(location.lat, location.lon))
+                            }
                         }
                     },
-                    onClose = { selectedShop = null },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(12.dp)
-                )
-            }
-        }
-    }
-
-    if (filterSheetOpen) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { filterSheetOpen = false },
-            sheetState = sheetState
-        ) {
-            FilterSheetContent(
-                categories = categories,
-                selectedCategory = selectedCategory,
-                favoritesOnly = favoritesOnly,
-                onSelectCategory = { selectedCategory = it },
-                onFavoritesOnlyChange = { favoritesOnly = it },
-                onClose = { filterSheetOpen = false }
-            )
-        }
-    }
-}
-
-/** 上部の検索フィールドと絞り込みボタン。 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchAndFilterRow(
-    searchOpen: Boolean,
-    searchQuery: String,
-    filterActive: Boolean,
-    onOpenSearch: () -> Unit,
-    onQueryChange: (String) -> Unit,
-    onCloseSearch: () -> Unit,
-    onOpenFilter: () -> Unit
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Surface(
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp,
-            shadowElevation = 3.dp
-        ) {
-            if (searchOpen) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    placeholder = { Text("店舗名で検索") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {}),
-                    trailingIcon = {
-                        IconButton(onClick = onCloseSearch) {
-                            Icon(Icons.Filled.Close, contentDescription = "検索をやめる")
-                        }
-                    },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent
-                    )
-                )
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenSearch)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "店舗名で検索",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        imageVector = Icons.Filled.MyLocation,
+                        contentDescription = if (followLocation) {
+                            "現在地への追従をやめる"
+                        } else {
+                            "現在地に追従する"
+                        },
+                        tint = if (followLocation) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = if (filterActive) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-            tonalElevation = 3.dp,
-            shadowElevation = 3.dp
-        ) {
-            IconButton(onClick = onOpenFilter) {
-                Icon(
-                    imageVector = Icons.Filled.Tune,
-                    contentDescription = "絞り込み",
-                    tint = if (filterActive) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+        if (visibleCount == 0 && !isLoadingMarkers) {
+            EmptyMapHint(
+                favoritesOnly = favoritesOnly,
+                hasFilter = selectedCategory != null || favoritesOnly,
+                onClearFilter = {
+                    selectedCategory = null
+                    favoritesOnly = false
+                },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 32.dp)
+            )
+        }
+
+        selectedShop?.let { shop ->
+            ShopSheet(
+                shop = shop,
+                distanceMeters = currentCoordinates?.let {
+                    calculateDistanceMeters(it, shop.coordinates)
+                },
+                bearingDegrees = currentCoordinates?.let {
+                    calculateBearing(it, shop.coordinates)
+                },
+                isFavorite = favorites.contains(shop.name, shop.coordinates),
+                onOpenMap = {
+                    openCoordinatesInMapApp(context, shop.coordinates, shop.name)
+                },
+                onFavorite = { onFavoriteRequest(shopInfoOf(shop)) },
+                onReport = { onReportShop(shopInfoOf(shop)) },
+                onCenter = {
+                    mapView?.controller?.animateTo(
+                        GeoPoint(shop.coordinates.lat, shop.coordinates.lon)
+                    )
+                    if ((mapView?.zoomLevelDouble ?: 0.0) < SELECTED_ZOOM) {
+                        mapView?.controller?.setZoom(SELECTED_ZOOM)
                     }
+                },
+                onClose = { selectedShop = null },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(12.dp)
+                    .onSizeChanged { cardHeightPx = it.height }
+            )
+        }
+    }
+}
+
+/** 地図の上に浮かせる検索フィールド（タップで展開する）。 */
+@Composable
+private fun SearchField(
+    searchOpen: Boolean,
+    searchQuery: String,
+    onOpenSearch: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onCloseSearch: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        tonalElevation = 3.dp,
+        shadowElevation = 3.dp
+    ) {
+        if (searchOpen) {
+            val focusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onQueryChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
+                placeholder = { Text("店舗名で検索") },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {}),
+                trailingIcon = {
+                    IconButton(onClick = onCloseSearch) {
+                        Icon(Icons.Filled.Close, contentDescription = "検索をやめる")
+                    }
+                },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                )
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenSearch)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "店舗名で検索",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
 }
+
+/** 地図の上に浮かせるカテゴリの絞り込みチップ。 */
+@Composable
+private fun CategoryFilterRow(
+    categories: List<String>,
+    selectedCategory: String?,
+    favoritesOnly: Boolean,
+    onSelectAll: () -> Unit,
+    onSelectCategory: (String) -> Unit,
+    onToggleFavorites: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterChip(
+            selected = selectedCategory == null && !favoritesOnly,
+            onClick = onSelectAll,
+            label = { Text("すべて") },
+            colors = mapChipColors()
+        )
+        categories.forEach { category ->
+            FilterChip(
+                selected = selectedCategory == category,
+                onClick = { onSelectCategory(category) },
+                label = { Text(category) },
+                colors = mapChipColors()
+            )
+        }
+        FilterChip(
+            selected = favoritesOnly,
+            onClick = onToggleFavorites,
+            label = { Text("お気に入り") },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            },
+            colors = mapChipColors()
+        )
+    }
+}
+
+/** 地図の上でも読めるようにしたチップの配色。 */
+@Composable
+private fun mapChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+    labelColor = MaterialTheme.colorScheme.onSurface,
+    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    selectedContainerColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+)
 
 /** 検索結果の一覧。 */
 @Composable
@@ -656,7 +700,7 @@ private fun SearchResults(
     }
 }
 
-/** 拡大・縮小。 */
+/** 拡大・縮小（右側にまとめた縦並びのボタン）。 */
 @Composable
 private fun ZoomControls(
     onZoomIn: () -> Unit,
@@ -664,18 +708,22 @@ private fun ZoomControls(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.width(48.dp),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
         shadowElevation = 3.dp
     ) {
-        Column {
-            IconButton(onClick = onZoomIn) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = onZoomIn, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Filled.Add, contentDescription = "拡大")
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-            IconButton(onClick = onZoomOut) {
+            // HorizontalDivider は既定で fillMaxWidth のため、幅を明示する
+            HorizontalDivider(
+                modifier = Modifier.width(28.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            )
+            IconButton(onClick = onZoomOut, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Filled.Remove, contentDescription = "縮小")
             }
         }
@@ -746,7 +794,7 @@ private fun MapStatus(
 private fun EmptyMapHint(
     favoritesOnly: Boolean,
     hasFilter: Boolean,
-    onOpenFilter: () -> Unit,
+    onClearFilter: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -777,8 +825,8 @@ private fun EmptyMapHint(
             )
             if (hasFilter) {
                 Spacer(modifier = Modifier.height(8.dp))
-                TextButton(onClick = onOpenFilter) {
-                    Text("絞り込みを変更")
+                TextButton(onClick = onClearFilter) {
+                    Text("絞り込みを解除")
                 }
             }
         }
@@ -889,87 +937,6 @@ private fun ShopSheet(
                 }
             }
         }
-    }
-}
-
-/** 絞り込みシート。 */
-@Composable
-private fun FilterSheetContent(
-    categories: List<String>,
-    selectedCategory: String?,
-    favoritesOnly: Boolean,
-    onSelectCategory: (String?) -> Unit,
-    onFavoritesOnlyChange: (Boolean) -> Unit,
-    onClose: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-    ) {
-        Text(
-            text = "絞り込み",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "カテゴリ",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        // Chip は折り返せないため、横スクロールで並べる
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = selectedCategory == null,
-                onClick = { onSelectCategory(null) },
-                label = { Text("すべて") }
-            )
-            categories.forEach { category ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = { onSelectCategory(category) },
-                    label = { Text(category) }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "お気に入りだけ表示",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = "星つきのピンだけを地図に出します",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = favoritesOnly,
-                onCheckedChange = onFavoritesOnlyChange
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(
-            onClick = onClose,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("地図に戻る")
-        }
-        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
