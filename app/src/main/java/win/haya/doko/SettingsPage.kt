@@ -2,6 +2,7 @@ package win.haya.doko
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
@@ -57,6 +59,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,7 +79,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 /** 設定の中で開けるページ。ホームから 1 階層だけ潜る。 */
 private enum class SettingsRoute(val title: String, val subtitle: String) {
@@ -84,7 +90,8 @@ private enum class SettingsRoute(val title: String, val subtitle: String) {
     APPEARANCE("表示", "テーマとフォント"),
     NOTIFICATIONS("通知と位置情報", "位置情報の更新間隔と通知の距離"),
     DATA("バックアップ", "設定の引き継ぎ"),
-    ABOUT("アプリについて", "バージョン・更新・リンク")
+    ABOUT("アプリについて", "バージョン・更新・リンク"),
+    ADVANCED("上級者向け", "サーバーとの接続状況")
 }
 
 /**
@@ -226,6 +233,8 @@ internal fun SettingsPage(
                     onCheckUpdate = checkUpdate,
                     modifier = pageModifier
                 )
+
+                SettingsRoute.ADVANCED -> AdvancedPage(modifier = pageModifier)
             }
         }
 
@@ -349,6 +358,16 @@ private fun SettingsHome(
                 subtitle = "更新・ライセンス・リンク",
                 trailingText = getAppVersionName(LocalContext.current),
                 onClick = { onOpenRoute(SettingsRoute.ABOUT) }
+            )
+        }
+
+        SectionTitle(title = "上級者向け")
+        SettingsGroup {
+            SettingsRow(
+                icon = Icons.Filled.NetworkCheck,
+                title = "サーバーとの接続状況",
+                subtitle = "フィードバック / Susutter の応答と、この端末の状態",
+                onClick = { onOpenRoute(SettingsRoute.ADVANCED) }
             )
         }
 
@@ -696,6 +715,239 @@ private fun AboutPage(
         Spacer(modifier = Modifier.height(28.dp))
     }
 }
+
+/**
+ * 上級者向けの診断ページ。
+ *
+ * アプリが使うサーバーの `/health` を叩いて、繋がるかどうかと応答時間を表示する。
+ * 送るのは公開の稼働確認だけで、位置情報やログイン情報は含めない。
+ */
+@Composable
+private fun AdvancedPage(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checks by remember { mutableStateOf<Map<ServerTarget, ServerCheck>>(emptyMap()) }
+    var checkingAll by remember { mutableStateOf(false) }
+    val anyChecking = checks.values.any { it is ServerCheck.Checking }
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+    ) {
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "アプリが使うサーバーに繋がるかを確認します。" +
+                "位置情報やログイン情報は送らず、公開の稼働確認（/health）だけを叩きます。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = { checkingAll = true },
+            enabled = !checkingAll && !anyChecking,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Filled.NetworkCheck,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("すべて確認する")
+        }
+
+        // 「すべて確認する」を押したときだけ、全サーバーを順に確認する
+        LaunchedEffect(checkingAll) {
+            if (!checkingAll) return@LaunchedEffect
+            ServerTarget.entries.forEach { target ->
+                checks = checks + (target to ServerCheck.Checking)
+                val result = ServerStatusChecker.check(target.healthUrl)
+                checks = checks + (target to result)
+            }
+            checkingAll = false
+        }
+
+        // 開いたときに 1 回だけ自動で確認する
+        LaunchedEffect(Unit) {
+            ServerTarget.entries.forEach { target ->
+                scope.launch {
+                    checks = checks + (target to ServerCheck.Checking)
+                    val result = ServerStatusChecker.check(target.healthUrl)
+                    checks = checks + (target to result)
+                }
+            }
+        }
+
+        SectionTitle(title = "サーバー")
+        ServerTarget.entries.forEach { target ->
+            val check = checks[target] ?: ServerCheck.Idle
+            ServerStatusCard(
+                target = target,
+                check = check,
+                onRetry = {
+                    scope.launch {
+                        checks = checks + (target to ServerCheck.Checking)
+                        val result = ServerStatusChecker.check(target.healthUrl)
+                        checks = checks + (target to result)
+                    }
+                }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        SectionTitle(title = "この端末")
+        SettingsGroup {
+            InfoRow(title = "アプリ", value = getAppVersionName(context))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            InfoRow(
+                title = "配布",
+                value = if (BuildConfig.SELF_UPDATE_ENABLED) "GitHub Releases" else "F-Droid"
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            InfoRow(
+                title = "Susutter のログイン",
+                value = if (SusutterSession(context).token() != null) "ログイン済み" else "未ログイン"
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            InfoRow(
+                title = "Android",
+                value = "${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）"
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            InfoRow(title = "登録店舗数", value = "${ShopFinder.getShopCount()} 店舗")
+        }
+
+        Text(
+            text = "エラーが出るときは、まず端末がネットワークに繋がっているかを確認してください。" +
+                "「名前解決に失敗しました」はオフラインや DNS の問題、「応答がありません」は" +
+                "サーバー側の停止やトンネルの切断が考えられます。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp)
+        )
+
+        Spacer(modifier = Modifier.height(28.dp))
+    }
+}
+
+/** 1 つのサーバーの状態カード。 */
+@Composable
+private fun ServerStatusCard(
+    target: ServerTarget,
+    check: ServerCheck,
+    onRetry: () -> Unit
+) {
+    SettingsGroup {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.NetworkCheck,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = target.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = target.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                StatusPill(check = check)
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = target.healthUrl,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = check.summary(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = when (check) {
+                        is ServerCheck.Failed -> MaterialTheme.colorScheme.error
+                        is ServerCheck.Ok -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = onRetry,
+                    enabled = check !is ServerCheck.Checking
+                ) {
+                    Text("再確認")
+                }
+            }
+            val checkedAt = when (check) {
+                is ServerCheck.Ok -> check.checkedAtMillis
+                is ServerCheck.Failed -> check.checkedAtMillis
+                else -> null
+            }
+            checkedAt?.let {
+                Text(
+                    text = "最終確認 ${ClockFormat.format(it)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** 状態を表す小さなラベル。 */
+@Composable
+private fun StatusPill(check: ServerCheck) {
+    val container = when (check) {
+        ServerCheck.Idle, ServerCheck.Checking -> MaterialTheme.colorScheme.surfaceContainerHighest
+        // エラーと紛らわしくないよう、OK はセカンダリ（金寄りの色）で示す
+        is ServerCheck.Ok -> MaterialTheme.colorScheme.secondaryContainer
+        is ServerCheck.Failed -> MaterialTheme.colorScheme.errorContainer
+    }
+    val content = when (check) {
+        ServerCheck.Idle, ServerCheck.Checking -> MaterialTheme.colorScheme.onSurfaceVariant
+        is ServerCheck.Ok -> MaterialTheme.colorScheme.onSecondaryContainer
+        is ServerCheck.Failed -> MaterialTheme.colorScheme.onErrorContainer
+    }
+    val label = when (check) {
+        ServerCheck.Idle -> "未確認"
+        ServerCheck.Checking -> "確認中"
+        is ServerCheck.Ok -> "接続OK"
+        is ServerCheck.Failed -> "エラー"
+    }
+    Surface(color = container, shape = CircleShape) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = content,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+/** 最終確認時刻の表示（時:分:秒）。 */
+private val ClockFormat = SimpleDateFormat("H:mm:ss", Locale.JAPAN)
 
 /** セクションの見出し。設定の各ページで共通に使う。 */
 @Composable

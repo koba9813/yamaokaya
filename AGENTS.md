@@ -192,6 +192,20 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - トークンは `secrets.token_urlsafe(32)` を返し、DB には SHA-256 のみ保存（30 日）。challenge は DB に単回使用・5 分
 - テスト: `server/tests/test_susutter.py`（自前のソフト認証器で ES256 を署名し、改ざん・リプレイ・重複・403 まで検証）
 
+## 実装済み: 上級者向け（サーバー接続診断）
+
+- 設定 >「上級者向け」>「サーバーとの接続状況」で、アプリが使うサーバーに繋がるかを確認できる
+  - 対象は `ServerTarget`（フィードバック API / Susutter API）で、それぞれ `baseUrl + "/health"` を GET する
+  - 表示は 接続の可否（接続OK / エラー）・応答時間 ms・サーバーが返す `status`・最終確認時刻
+  - 開いたときに自動で 1 回確認し、「すべて確認する」「再確認」でいつでもやり直せる
+- 併せて「この端末」としてアプリのバージョン・配布経路（GitHub / F-Droid）・Susutter のログイン状態・
+  Android のバージョン・登録店舗数を表示する
+- 送るのは公開の `/health` への GET だけで、位置情報やトークンは含めない（User-Agent のみ）
+- 実装: `ServerStatus.kt`（`ServerTarget` / `ServerCheck` / `ServerStatusChecker`）、
+  画面は `SettingsPage.kt` の `AdvancedPage`・`ServerStatusCard`・`StatusPill`
+- エラーは日本語に丸める（`networkErrorLabel`: 名前解決失敗 / タイムアウト / 接続拒否 / TLS）
+- テスト: `ServerStatusTest`（URL の組み立て、summary の文言、`healthDetail` のパース、エラー文言）
+
 ## 実装済み: Information ページ
 
 - アプリアイコン・バージョン表示のヒーローカード、主な機能、権限の説明、リンク（GitHub / OpenStreetMap）、このアプリについて のセクション構成
@@ -224,6 +238,7 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
   ```
 - ビルドは配布経路ごとのフレーバーに分かれています（`github` = アプリ内アップデートあり / `foss` = F-Droid 向け）。デバッグは `installGithubDebug`、F-Droid 相当は `assembleFossRelease`、GitHub 配布用は `assembleGithubRelease`
 - プロジェクトパスに日本語（`開発`）が含まれているため、`-Dfile.encoding=UTF-8` を指定しないと Kotlin コンパイルでパス解決に失敗することがあります
+- `buildConfigField` の URL を変えたときは、**Kotlin のインクリメンタルビルドが古い値を残す**ことがあります（`BuildConfig` の文字列は呼び出し側にインライン化されるため）。URL を変えたら `rm -rf app/build/tmp/kotlin-classes` か clean ビルドをしてから確認してください（上級者向けの接続診断はこの値を使うので、古いままだと別のホストを見てしまいます）
 - **ユニットテストは日本語パスのままだと全件失敗します**（`sun.jnu.encoding=MS932` のため Gradle のテストワーカーがクラスを解決できず `ClassNotFoundException`）。ASCII パス経由で実行してください:
   ```powershell
   subst Y: "C:\Users\user\開発\yamaokaya"
