@@ -23,6 +23,14 @@ android {
             "\"https://ramen-api.haya.win\""
         )
 
+        // Susutter（ラーメン写真の SNS）の API。パスキーの RP ID でもあるので、
+        // URL を変えるときはサーバーの assetlinks.json と SUSUTTER_RP_ID も合わせる。
+        buildConfigField(
+            "String",
+            "SUSUTTER_BASE_URL",
+            "\"https://susutter.haya.win\""
+        )
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -145,6 +153,17 @@ dependencies {
 
     // AndroidX Browser (CustomTabsIntent)
     implementation("androidx.browser:browser:1.8.0")
+
+    // パスキー（WebAuthn）。Credential Manager + Google Play services の認証器
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+
+    // Susutter のトークンは android Keystore の鍵で暗号化して保存する
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+    // Susutter の画像表示（Bearer ヘッダ付きで取得するため OkHttp と組み合わせる）
+    implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // AndroidX Core
     implementation("androidx.core:core-ktx:1.13.1")

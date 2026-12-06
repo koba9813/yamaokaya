@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Star
@@ -174,6 +175,11 @@ internal fun MainScreen(
                         screen = AppScreen.Main
                     },
                     onRemove = { key -> viewModel.removeFavorite(key) },
+                    onClose = { screen = AppScreen.Main }
+                )
+
+                AppScreen.Susutter -> SusutterPage(
+                    currentCoordinates = viewModel.currentCoordinates.value,
                     onClose = { screen = AppScreen.Main }
                 )
 
@@ -368,6 +374,12 @@ private fun MainScreenBody(
                                     Icon(
                                         imageVector = Icons.Filled.Map,
                                         contentDescription = "地図"
+                                    )
+                                }
+                                IconButton(onClick = { onNavigate(AppScreen.Susutter) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AddPhotoAlternate,
+                                        contentDescription = "Susutter"
                                     )
                                 }
                                 IconButton(onClick = { onNavigate(AppScreen.Information) }) {

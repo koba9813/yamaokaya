@@ -21,6 +21,9 @@ internal sealed interface AppScreen {
     data object Feedback : AppScreen
     data object Favorites : AppScreen
 
+    /** Susutter（ラーメン写真の SNS）。 */
+    data object Susutter : AppScreen
+
     /** 店舗情報の修正申請。[target] は申請対象の店舗（新規店舗なら null）。 */
     data class ShopReport(val target: ShopInfo?) : AppScreen
 }

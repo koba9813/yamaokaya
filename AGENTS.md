@@ -168,6 +168,32 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - 通知タップでアプリが起動し、即座にアップデートダイアログを表示（`singleTop` + `onNewIntent`）
 - 関連ファイル: `UpdateCheckWorker.kt` / `NotificationUtils.kt` / `MainActivity.kt`
 
+## 実装済み: Susutter（ラーメン写真の SNS）
+
+- 付属サービスとして、ラーメン写真を店舗に紐づけて投稿・閲覧する SNS を追加した
+- 認証は**パスキー（WebAuthn）のみ**。パスワード・メールアドレス・電話番号は扱わない
+- 閲覧もログイン必須（フィードも画像も Bearer 認証）。投稿・フィード・いいね・削除が v1 の範囲（コメント・フォローは無し）
+- 画像は端末で大きい写真だけ縮小して raw で送り、サーバーで 1 回だけ再エンコード（最大 2048px / JPEG q=90、EXIF 除去）+ 480px サムネイル
+- アプリ側
+  - `SusutterApi.kt` — HTTP クライアント（`HttpURLConnection`）。`SUSUTTER_BASE_URL` は `app/build.gradle.kts`
+  - `SusutterSession.kt` — Bearer トークンを `EncryptedSharedPreferences`（Keystore）に保存。作れない端末ではメモリ保持のみ（平文保存には落とさない）
+  - `SusutterPage.kt` — ログイン / フィード / 投稿（Photo Picker）/ いいね / 削除。画像表示は Coil + OkHttp インターセプタで `Authorization` を付ける
+  - ホーム画面右上の写真アイコン（`Icons.Filled.AddPhotoAlternate`）から開く（`AppScreen.Susutter`）
+- サーバー側
+  - `server/susutter_api.py` — 標準ライブラリ + `webauthn` + `Pillow`。フィードバック API とは別プロセス・別 DB
+  - `127.0.0.1:8791` / 公開 `https://susutter.haya.win`（既存トンネル `ramen-api` の ingress に追加）
+  - 既存ユニット `susutter-api`（user unit、`EnvironmentFile=~/.config/susutter.env`）
+  - DB `~/.local/share/susutter/susutter.db`、画像 `~/.local/share/susutter/media/<id>.jpg` と `<id>_thumb.jpg`
+  - 詳細・デプロイ手順は `server/README.md` の「Susutter API」章
+- **パスキーで必ずハマる点**: Android の `clientDataJSON.origin` は Web のドメインではなく
+  `android:apk-key-hash:<base64url(sha256(署名証明書))>` になる。サーバーの `SUSUTTER_ORIGINS` に
+  debug / release の 2 つを入れてある（`4EDgLHp…` = debug、`TEcs1aG…` = release）
+  - `https://susutter.haya.win/.well-known/assetlinks.json` に package `win.haya.doko` と
+    debug / release の証明書 SHA-256 を両方載せている。署名鍵を変えたらここも更新する
+  - RP ID は `susutter.haya.win`。ドメインを変えるときは `SUSUTTER_RP_ID` / `SUSUTTER_ORIGINS` / assetlinks / `SUSUTTER_BASE_URL` を同時に直す
+- トークンは `secrets.token_urlsafe(32)` を返し、DB には SHA-256 のみ保存（30 日）。challenge は DB に単回使用・5 分
+- テスト: `server/tests/test_susutter.py`（自前のソフト認証器で ES256 を署名し、改ざん・リプレイ・重複・403 まで検証）
+
 ## 実装済み: Information ページ
 
 - アプリアイコン・バージョン表示のヒーローカード、主な機能、権限の説明、リンク（GitHub / OpenStreetMap）、このアプリについて のセクション構成
@@ -242,6 +268,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `UpdateChecker.kt` / `UpdateFlow.kt` / `UpdateCheckWorker.kt` — アプリ内アップデートと定期通知
 - `NotificationUtils.kt` / `DistanceTrackerService.kt` — 接近通知・距離トラッカー
 - `InformationPage.kt` — Information ページ
+- `SusutterApi.kt` / `SusutterSession.kt` / `SusutterPage.kt` — Susutter（写真 SNS）の通信・トークン保存・画面
+- `FeedbackApi.kt` / `FeedbackPage.kt` / `FeedbackStore.kt` / `ShopReportPage.kt` — 開発者へのメッセージと店舗情報の修正申請
 - `LocationUtils.kt` — 距離・方位計算、位置情報と方位センサーの購読
 - `AppUtils.kt` — バージョン取得、Custom Tabs、リポジトリ URL
 - `Models.kt` — `Coordinates` / `RegisteredShop` / `ShopInfo`
@@ -273,6 +301,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 ### データ・スクリプト
 
 - `tools/fetch_osm_ramen.py` — OSM からの店舗データ抽出・TSV 生成
+- `server/susutter_api.py` — Susutter API（パスキー認証・画像の正規化・フィード）
+- `server/tests/test_susutter.py` — Susutter API のユニットテスト（ソフト認証器つき）
 - `tools/curated/yamaokaya.tsv` — 手動キュレーションした旧・山岡家 199 店舗
 - `app/src/main/assets/ramen_shops.tsv` — 同梱店舗データ（生成物）
 
@@ -330,6 +360,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - [x] ピンのタップで店舗カードが出ることの実機確認（moto g66j 5G で確認）
 - [ ] 店舗データのフィールド拡張（都道府県・営業時間など）と絞り込み UI
 - [ ] バックアップ機能の実機動作確認（設定の書き出し・読み込み・共有）
+- [ ] Susutter の実機確認（パスキー登録 → 投稿 → フィード → いいね → 削除）。検証時はスマホの Wi-Fi が切れていると `UnknownHostException` になるだけなので、まず通信を有効にする
+- [ ] Susutter のリリースビルド確認（release の assetlinks は登録済みだが、実際にリリース APK での登録は未検証）
 
 ## ユーザー情報
 
