@@ -80,6 +80,14 @@
 - 画面中央のラーメン画像は方位センサーに追従して回転し、タップで別の写真に切り替わる
 - ルート表示は `geo:0,0?q=lat,lon(label)`。地図アプリが無ければ Google Maps の URL をブラウザで開く
 
+## 実装済み: 画面遷移のアニメーション
+
+- `AppScreen`（`AppScreen.kt`）で開いている画面を表す。`MainScreen` は薄いラッパーで、`MainScreenBody`（旧 `MainScreen`）を常に下に描いたまま `ScreenTransitionHost` で上に重ねる
+  - `AnimatedContent` の対象は「重ねる画面 or null（=ホーム）」。開くときは右から `slideInHorizontally` + `fadeIn`、閉じるときは右へ `slideOutHorizontally` + `fadeOut`（320ms / 280ms）
+  - 状態は `MainScreen` の `screen: AppScreen` に集約。各画面の `onClose` は `screen = AppScreen.Main`
+  - 端末の戻る操作は `BackHandler(enabled = screen !is AppScreen.Main)` で同じアニメーションで閉じる
+  - チェーン店のお気に入り確認ダイアログ（`favoritePrompt`）も `MainScreen` 側に置き、`MainScreenBody` には `onFavoriteRequest` で渡す
+
 ## 実装済み: お気に入りとホーム表示の切り替え
 
 - `FavoriteStore`（`Favorites.kt`）が `SharedPreferences`（`favorites` / `items`）に保存する。サーバーには送らない
@@ -211,6 +219,7 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `FontMode.kt` / `ThemeMode.kt` / `Color.kt` — フォント・テーマ定義とカラートークン
 - `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面（表示 / 通知と位置情報 / データの引き継ぎ / アプリ / サポート の 5 セクション）と `AppSettings` の永続化
 - `BackupManager.kt` / `BackupSection.kt` — 設定のバックアップ書き出し・読み込み
+- `AppScreen.kt` — 画面の種類と遷移アニメーション（`ScreenTransitionHost`）
 - `Favorites.kt` / `FavoritesPage.kt` / `ShopChains.kt` — お気に入り（保存・一覧・チェーン判定）
 - `FeedbackApi.kt` / `FeedbackStore.kt` / `FeedbackPage.kt` / `ShopReportPage.kt` — 開発者へのメッセージと店舗情報の修正申請
 - `WidgetProviders.kt` — 3 種類のホーム画面ウィジェット（標準 / コンパクト / ミニマル）と共通更新処理 `WidgetUpdater`

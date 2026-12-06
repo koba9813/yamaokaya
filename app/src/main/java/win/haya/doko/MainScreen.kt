@@ -1,6 +1,7 @@
 package win.haya.doko
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -106,11 +107,129 @@ private fun formatDistance(meters: Float): String = if (meters < 1000f) {
     "${"%.2f".format(meters / 1000f)} km"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainScreen(
     viewModel: MainViewModel,
     updateCheckRequest: Int = 0
+) {
+    var screen by remember { mutableStateOf<AppScreen>(AppScreen.Main) }
+    // チェーン店をお気に入り登録するときの確認（系列店すべて / この店舗のみ）
+    var favoritePrompt by remember { mutableStateOf<ShopInfo?>(null) }
+
+    // 端末の戻る操作でも、開いている画面をアニメーション付きで閉じる
+    BackHandler(enabled = screen !is AppScreen.Main) {
+        screen = AppScreen.Main
+    }
+
+    val requestFavorite: (ShopInfo) -> Unit = { shop ->
+        if (viewModel.chainOf(shop) != null) {
+            favoritePrompt = shop
+        } else {
+            viewModel.toggleFavorite(shop, chainWide = false)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // ホーム画面は常に下に描いたまま、開いた画面をアニメーションで重ねる
+        MainScreenBody(
+            viewModel = viewModel,
+            updateCheckRequest = updateCheckRequest,
+            onNavigate = { screen = it },
+            onFavoriteRequest = requestFavorite
+        )
+
+        ScreenTransitionHost(screen = screen) { target ->
+            when (target) {
+                AppScreen.Main -> Unit
+
+                AppScreen.Settings -> SettingsPage(
+                    appSettings = viewModel.appSettings.value,
+                    onSettingsChanged = { viewModel.updateSettings(it) },
+                    onOpenFeedback = { screen = AppScreen.Feedback },
+                    onOpenShopReport = { screen = AppScreen.ShopReport(null) },
+                    onClose = { screen = AppScreen.Main }
+                )
+
+                AppScreen.Maps -> MapsScreen(
+                    currentCoordinates = viewModel.currentCoordinates.value,
+                    isFavorite = { shop -> viewModel.isFavorite(shop) },
+                    onFavoriteRequest = requestFavorite,
+                    onReportShop = { shop -> screen = AppScreen.ShopReport(shop) },
+                    onClose = { screen = AppScreen.Main }
+                )
+
+                AppScreen.Information -> InformationPage(
+                    onClose = { screen = AppScreen.Main }
+                )
+
+                AppScreen.Feedback -> FeedbackPage(
+                    onClose = { screen = AppScreen.Main }
+                )
+
+                AppScreen.Favorites -> FavoritesPage(
+                    favorites = viewModel.favorites.value,
+                    resolved = viewModel.resolvedFavorites.value,
+                    onSelect = { favorite ->
+                        viewModel.selectFavorite(favorite)
+                        screen = AppScreen.Main
+                    },
+                    onRemove = { key -> viewModel.removeFavorite(key) },
+                    onClose = { screen = AppScreen.Main }
+                )
+
+                is AppScreen.ShopReport -> ShopReportPage(
+                    target = target.target,
+                    currentCoordinates = viewModel.currentCoordinates.value,
+                    onClose = { screen = AppScreen.Main }
+                )
+            }
+        }
+    }
+
+    val promptShop = favoritePrompt
+    val promptChain = promptShop?.let { viewModel.chainOf(it) }
+    if (promptShop != null && promptChain != null) {
+        val branchCount = viewModel.chainShopCount(promptChain)
+        AlertDialog(
+            onDismissRequest = { favoritePrompt = null },
+            title = { Text("お気に入りに登録") },
+            text = {
+                Text(
+                    "$promptChain はチェーン店です。系列店すべて（$branchCount 店舗）をまとめて登録しますか？" +
+                        "\n\nまとめて登録すると、現在地から一番近い系列店が自動で表示されます。"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.toggleFavorite(promptShop, chainWide = true)
+                        favoritePrompt = null
+                    }
+                ) {
+                    Text("系列店すべて")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.toggleFavorite(promptShop, chainWide = false)
+                        favoritePrompt = null
+                    }
+                ) {
+                    Text("この店舗のみ")
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainScreenBody(
+    viewModel: MainViewModel,
+    updateCheckRequest: Int,
+    onNavigate: (AppScreen) -> Unit,
+    onFavoriteRequest: (ShopInfo) -> Unit
 ) {
     val context = LocalContext.current
 
@@ -128,14 +247,6 @@ internal fun MainScreen(
     val errorMessage by viewModel.errorMessage
 
     var selectedImageIndex by remember { mutableIntStateOf(0) }
-    var showInfoPage by remember { mutableStateOf(false) }
-    var showMaps by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showFeedback by remember { mutableStateOf(false) }
-    var showFavorites by remember { mutableStateOf(false) }
-    var favoritePrompt by remember { mutableStateOf<ShopInfo?>(null) }
-    var reportTarget by remember { mutableStateOf<ShopInfo?>(null) }
-    var showShopReport by remember { mutableStateOf(false) }
     var splashFinished by rememberSaveable { mutableStateOf(false) }
     var titleMoved by rememberSaveable { mutableStateOf(false) }
     var updateState by remember { mutableStateOf<UpdateFlowState>(UpdateFlowState.Hidden) }
@@ -154,80 +265,6 @@ internal fun MainScreen(
     // 「Koko」表示・到着判定は店舗から 50m 固定。
     // 接近通知の距離設定とは独立している（通知だけ遠くまで出したい場合があるため）。
     val isWithinRadius = displayShop?.distanceMeters?.let { it <= KOKO_RADIUS_METERS } == true
-
-    when {
-        showSettings -> {
-            SettingsPage(
-                appSettings = appSettings,
-                onSettingsChanged = { viewModel.updateSettings(it) },
-                onOpenFeedback = {
-                    showSettings = false
-                    showFeedback = true
-                },
-                onOpenShopReport = {
-                    showSettings = false
-                    reportTarget = null
-                    showShopReport = true
-                },
-                onClose = { showSettings = false }
-            )
-            return
-        }
-        showMaps -> {
-            MapsScreen(
-                currentCoordinates = viewModel.currentCoordinates.value,
-                isFavorite = { shop -> viewModel.isFavorite(shop) },
-                onFavoriteRequest = { shop ->
-                    if (viewModel.chainOf(shop) != null) {
-                        favoritePrompt = shop
-                    } else {
-                        viewModel.toggleFavorite(shop, chainWide = false)
-                    }
-                },
-                onReportShop = { shop ->
-                    showMaps = false
-                    reportTarget = shop
-                    showShopReport = true
-                },
-                onClose = { showMaps = false }
-            )
-            return
-        }
-        showFeedback -> {
-            FeedbackPage(onClose = { showFeedback = false })
-            return
-        }
-        showFavorites -> {
-            FavoritesPage(
-                favorites = favorites,
-                resolved = resolvedFavorites,
-                onSelect = { favorite ->
-                    viewModel.selectFavorite(favorite)
-                    showFavorites = false
-                },
-                onRemove = { key -> viewModel.removeFavorite(key) },
-                onClose = { showFavorites = false }
-            )
-            return
-        }
-        showShopReport -> {
-            ShopReportPage(
-                target = reportTarget,
-                currentCoordinates = viewModel.currentCoordinates.value,
-                onClose = {
-                    showShopReport = false
-                    reportTarget = null
-                }
-            )
-            return
-        }
-        showInfoPage -> {
-            InformationPage(
-                onClose = { showInfoPage = false }
-            )
-            return
-        }
-    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -327,19 +364,19 @@ internal fun MainScreen(
                                 modifier = Modifier.align(Alignment.CenterEnd),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                IconButton(onClick = { showMaps = true }) {
+                                IconButton(onClick = { onNavigate(AppScreen.Maps) }) {
                                     Icon(
                                         imageVector = Icons.Filled.Map,
                                         contentDescription = "地図"
                                     )
                                 }
-                                IconButton(onClick = { showInfoPage = true }) {
+                                IconButton(onClick = { onNavigate(AppScreen.Information) }) {
                                     Icon(
                                         imageVector = Icons.Filled.Info,
                                         contentDescription = "情報"
                                     )
                                 }
-                                IconButton(onClick = { showSettings = true }) {
+                                IconButton(onClick = { onNavigate(AppScreen.Settings) }) {
                                     Icon(
                                         imageVector = Icons.Filled.Settings,
                                         contentDescription = "設定"
@@ -423,19 +460,13 @@ internal fun MainScreen(
                                     onOpenMap = {
                                         openCoordinatesInMapApp(context, shop.coordinates, shop.name)
                                     },
-                                    onToggleFavorite = {
-                                        if (viewModel.chainOf(shop) != null) {
-                                            favoritePrompt = shop
-                                        } else {
-                                            viewModel.toggleFavorite(shop, chainWide = false)
-                                        }
-                                    },
+                                    onToggleFavorite = { onFavoriteRequest(shop) },
                                     onSelectNearest = {
                                         viewModel.selectShop(null)
                                         viewModel.setFavoriteFirst(false)
                                     },
                                     onSelectFavoriteFirst = { viewModel.setFavoriteFirst(true) },
-                                    onOpenFavorites = { showFavorites = true }
+                                    onOpenFavorites = { onNavigate(AppScreen.Favorites) }
                                 )
                             }
                             if (nearestShops.size > 1) {
@@ -458,16 +489,9 @@ internal fun MainScreen(
                                             openCoordinatesInMapApp(context, selected.coordinates, selected.name)
                                         },
                                         onShopReport = { selected ->
-                                            reportTarget = selected
-                                            showShopReport = true
+                                            onNavigate(AppScreen.ShopReport(selected))
                                         },
-                                        onShopFavorite = { selected ->
-                                            if (viewModel.chainOf(selected) != null) {
-                                                favoritePrompt = selected
-                                            } else {
-                                                viewModel.toggleFavorite(selected, chainWide = false)
-                                            }
-                                        }
+                                        onShopFavorite = { selected -> onFavoriteRequest(selected) }
                                     )
                                 }
                                 OutlinedButton(
@@ -492,45 +516,6 @@ internal fun MainScreen(
                         }
                     }
                 }
-            }
-        }
-
-        favoritePrompt?.let { target ->
-            val chain = viewModel.chainOf(target)
-            if (chain == null) {
-                favoritePrompt = null
-            } else {
-                val branchCount = viewModel.chainShopCount(chain)
-                AlertDialog(
-                    onDismissRequest = { favoritePrompt = null },
-                    title = { Text("お気に入りに登録") },
-                    text = {
-                        Text(
-                            "$chain はチェーン店です。系列店すべて（$branchCount 店舗）をまとめて登録しますか？" +
-                                "\n\nまとめて登録すると、現在地から一番近い系列店が自動で表示されます。"
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                viewModel.toggleFavorite(target, chainWide = true)
-                                favoritePrompt = null
-                            }
-                        ) {
-                            Text("系列店すべて")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                viewModel.toggleFavorite(target, chainWide = false)
-                                favoritePrompt = null
-                            }
-                        ) {
-                            Text("この店舗のみ")
-                        }
-                    }
-                )
             }
         }
 
