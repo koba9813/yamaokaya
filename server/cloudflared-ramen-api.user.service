@@ -1,0 +1,12 @@
+[Unit]
+Description=Cloudflare Tunnel for ramen-api.haya.win (user unit)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate --config %h/.cloudflared/config.yml tunnel run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

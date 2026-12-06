@@ -232,8 +232,11 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 ### サーバー
 
 - `server/` — フィードバック API（Python 標準ライブラリのみ、SQLite）と管理 CLI
-  - Oracle Cloud に配置済み（systemd `ramen-feedback-api`、127.0.0.1:8789、Apache の `/ramen-api/` 経由）
-  - アプリ側の送信先は `app/build.gradle.kts` の `FEEDBACK_BASE_URL`（HTTP。`network_security_config.xml` でこのホストだけ平文を許可）
+  - **自宅サーバー（`ssh home`）で運用**: ユーザー systemd `ramen-feedback-api`（127.0.0.1:8789）＋ Cloudflare Tunnel `ramen-api`（`cloudflared-ramen-api`）で `https://ramen-api.haya.win` に公開
+    - トンネルは CLI 管理（`~/.cloudflared/cert.pem` と `config.yml`、ingress は `ramen-api.haya.win → http://localhost:8789`）
+    - `cert.pem` はアカウント単位の認可情報。取り扱いに注意（自宅鯖の `~/.cloudflared/` は 700/600）
+    - Oracle Cloud にも同じ API を一時配置した（systemd `ramen-feedback-api` + Apache `/ramen-api/`）。自宅鯖へ移行済みのため停止してよい
+  - アプリ側の送信先は `app/build.gradle.kts` の `FEEDBACK_BASE_URL`（`https://ramen-api.haya.win`。TLS なので平文許可は不要）
   - 開発者の返信は `python3 admin.py reply <thread_id> "本文"`。店舗の申請は `admin.py export` で curated TSV に落としてデータへ反映する
   - 詳細は `server/README.md`
 

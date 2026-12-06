@@ -1,0 +1,17 @@
+[Unit]
+Description=Ramen is Doko? feedback API (user unit)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/ramen-feedback
+Environment=RAMEN_DB=%h/.local/share/ramen-feedback/feedback.db
+Environment=RAMEN_HOST=127.0.0.1
+Environment=RAMEN_PORT=8789
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 %h/ramen-feedback/ramen_feedback_api.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

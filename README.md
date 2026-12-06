@@ -147,7 +147,7 @@ APK は [GitHub Releases](https://github.com/koba9813/yamaokaya/releases/latest)
 | ルート表示 | 端末内の地図アプリ（geo: URI）またはブラウザで開く |
 | 店舗データの出典表示 | openstreetmap.org（Custom Tabs） |
 | Maps の地図タイル | OpenStreetMap タイルサーバー（表示範囲のタイル画像のみ。端末内にキャッシュします） |
-| 開発者へのメッセージ・店舗情報の修正申請 | 開発者のサーバー（送信したときだけ通信します）。この経路は TLS ではなく HTTP で運用しています（送るのは上記の内容だけで、認証情報や位置情報の履歴は含みません）。 |
+| 開発者へのメッセージ・店舗情報の修正申請 | 開発者のサーバー（送信したときだけ通信します。HTTPS）。送るのは上記の内容だけで、認証情報や位置情報の履歴は含みません。 |
 
 ルート表示では店舗の座標を地図アプリに渡します（geo: URI）。現在地をアプリから渡すことはありません。外部サービスを開いた後の情報の扱いは、各サービスの権限とプライバシーポリシーに従います。
 
@@ -159,7 +159,7 @@ APK は [GitHub Releases](https://github.com/koba9813/yamaokaya/releases/latest)
 - データは [OpenStreetMap](https://www.openstreetmap.org/copyright) の `cuisine=ramen` などのタグ、および店名（ラーメン・中華そば・つけ麺 など）から抽出しています。
 - 蕎麦・うどん・パスタなどラーメン以外の麺類は、店名と `cuisine` タグから判定して除外しています。
 - カテゴリ（二郎系・家系・豚骨・味噌・塩・醤油・煮干し・つけ麺・油そば・鶏白湯・その他）は店名とタグから推定しています。
-- アプリから申請された修正（マップにない店舗・誤りの訂正）は、開発者が確認してからデータに反映します。サーバーと管理用 CLI は [`server/`](server/) にあります。
+- アプリから申請された修正（マップにない店舗・誤りの訂正）は、開発者が確認してからデータに反映します。サーバーと管理用 CLI は [`server/`](server/) にあり、`https://ramen-api.haya.win`（自宅サーバー + Cloudflare Tunnel）で運用しています。
 - 抽出は [`tools/fetch_osm_ramen.py`](tools/fetch_osm_ramen.py) で行います。全国取得の取りこぼしは [`tools/add_region_ramen.py`](tools/add_region_ramen.py) で都道府県単位に拾い直します（茨城県と北関東・福島を収録済み）。`tools/curated/*.tsv` に手動キュレーションした店舗を置くと、重複を除いてマージされます。
 - データは ODbL 1.0 で提供されます。アプリ本体（コード）は MIT ライセンスです。
 - 扱うのは店舗名と座標のみで、営業時間・メニュー・電話番号などの店舗詳細データは保持していません。

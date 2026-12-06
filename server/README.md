@@ -23,7 +23,36 @@ Python 3.10+ の標準ライブラリだけで動き、追加パッケージは�
 
 `new_shop` は座標必須です。1 分あたりの投稿数は IP ごとに制限しています（既定 12 件）。
 
-## 配置（Oracle Cloud の例）
+## 配置（自宅サーバー + Cloudflare Tunnel / 現在の運用）
+
+自宅サーバー（`ssh home`）では sudo なしのユーザー systemd で動かしている。
+
+```bash
+mkdir -p ~/ramen-feedback ~/.local/share/ramen-feedback
+scp server/ramen_feedback_api.py server/admin.py home:~/ramen-feedback/
+scp server/ramen-feedback-api.user.service home:~/.config/systemd/user/ramen-feedback-api.service
+ssh home 'systemctl --user daemon-reload && systemctl --user enable --now ramen-feedback-api'
+```
+
+公開は Cloudflare Tunnel（CLI 管理）。初回だけ `cloudflared tunnel login` で `cert.pem` を取得する。
+
+```bash
+cloudflared tunnel create ramen-api
+cloudflared tunnel route dns ramen-api ramen-api.haya.win
+# ~/.cloudflared/config.yml
+#   tunnel: <tunnel-id>
+#   credentials-file: /home/<user>/.cloudflared/<tunnel-id>.json
+#   ingress:
+#     - hostname: ramen-api.haya.win
+#       service: http://localhost:8789
+#     - service: http_status:404
+scp server/cloudflared-ramen-api.user.service home:~/.config/systemd/user/cloudflared-ramen-api.service
+ssh home 'systemctl --user enable --now cloudflared-ramen-api'
+```
+
+`cert.pem` はアカウント単位の認可情報なので、`~/.cloudflared` は 700、`cert.pem` は 600 にする。
+
+## 配置（Oracle Cloud の例・予備）
 
 ```bash
 sudo mkdir -p /opt/ramen-feedback /var/lib/ramen-feedback

@@ -20,7 +20,7 @@ android {
         buildConfigField(
             "String",
             "FEEDBACK_BASE_URL",
-            "\"http://129.146.67.111/ramen-api\""
+            "\"https://ramen-api.haya.win\""
         )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

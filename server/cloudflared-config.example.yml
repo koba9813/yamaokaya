@@ -1,0 +1,9 @@
+# 自宅サーバーの ~/.cloudflared/config.yml の例（CLI 管理のトンネル）
+# cloudflared tunnel create ramen-api で得た ID と認証情報ファイルを入れる。
+tunnel: <tunnel-id>
+credentials-file: /home/<user>/.cloudflared/<tunnel-id>.json
+
+ingress:
+  - hostname: ramen-api.haya.win
+    service: http://localhost:8789
+  - service: http_status:404
