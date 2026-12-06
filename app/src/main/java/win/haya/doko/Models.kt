@@ -18,7 +18,9 @@ data class RegisteredShop(
     val coordinates: Coordinates,
     val name: String,
     /** 二郎系 / 家系 / 醤油 などのカテゴリ。判定できない店舗は [DEFAULT_SHOP_CATEGORY]。 */
-    val category: String = DEFAULT_SHOP_CATEGORY
+    val category: String = DEFAULT_SHOP_CATEGORY,
+    /** この端末で追加した店舗か（同梱データには含まれない）。 */
+    val userAdded: Boolean = false
 )
 
 data class ShopInfo(
@@ -26,7 +28,9 @@ data class ShopInfo(
     val coordinates: Coordinates,
     val distanceMeters: Float,
     val bearingDegrees: Double,
-    val category: String = DEFAULT_SHOP_CATEGORY
+    val category: String = DEFAULT_SHOP_CATEGORY,
+    /** この端末で追加した店舗か。 */
+    val userAdded: Boolean = false
 )
 
 /** ホーム画面に距離・方角を出している店舗を、どう選んだか。 */

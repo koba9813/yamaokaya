@@ -107,6 +107,7 @@ internal fun MapsScreen(
     favorites: FavoriteLookup,
     onFavoriteRequest: (ShopInfo) -> Unit,
     onReportShop: (ShopInfo) -> Unit,
+    onAddShopAt: (Coordinates) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -304,6 +305,7 @@ internal fun MapsScreen(
                     setMultiTouchControls(true)
                     setUseDataConnection(true)
                     // 何も無い所をタップしたら店舗カードを閉じる（ピンのタップはピンが受け取る）
+                    // 長押しした場所は、その場で店舗を追加できるようにする
                     overlays.add(
                         0,
                         MapEventsOverlay(object : MapEventsReceiver {
@@ -312,7 +314,11 @@ internal fun MapsScreen(
                                 return false
                             }
 
-                            override fun longPressHelper(p: GeoPoint): Boolean = false
+                            override fun longPressHelper(p: GeoPoint): Boolean {
+                                selectedShop = null
+                                onAddShopAt(Coordinates(p.latitude, p.longitude))
+                                return true
+                            }
                         })
                     )
                     // レイアウト前はズーム変更が反映されないことがあるため、初回レイアウト後に適用する
@@ -823,6 +829,12 @@ private fun EmptyMapHint(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "この場所の店舗を登録するには、地図を長押しします。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (hasFilter) {
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(onClick = onClearFilter) {
@@ -941,7 +953,7 @@ private fun ShopSheet(
 }
 
 /** osmdroid の保存先と User-Agent を設定する（外部ストレージは使わない）。 */
-private fun configureOsmdroid(context: android.content.Context) {
+internal fun configureOsmdroid(context: android.content.Context) {
     Configuration.getInstance().apply {
         userAgentValue = "RamenIsDoko/${BuildConfig.VERSION_NAME} ($GITHUB_REPO_URL)"
         // 既定では外部ストレージを使うため、アプリ専用のキャッシュへ向ける

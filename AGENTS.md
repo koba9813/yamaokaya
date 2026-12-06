@@ -43,17 +43,55 @@
   - `--dry-run` で候補の確認、`--prune` で既存データから蕎麦・うどん・パスタ（洋麺）・そばチェーンを取り除く
   - `--cache FILE` を付けると取得結果を再利用する（ミラーが不安定なときに有効）
   - **注意**: 「製麺所」「麺類」「麺飯」「自家製麺」はラーメン店の店名にも使われるため、除外の根拠にしない
+- `tools/normalize_chain_names.py` がチェーン店名を「チェーン名 支店名」に補完する（詳細は「店名のルール」）
+  - `--refresh` でキャッシュを捨てて取り直し、`--offline` でキャッシュのみ使う
 - `tools/curated/*.tsv` に手動キュレーションした店舗を置くと、150m 以内の OSM データを重複として除いてマージされる
 - データは ODbL 1.0。アプリ内（Information ページ）と `NOTICE.md` に出典を表示している
+
+## 店名のルール（チェーン店）
+
+チェーン店は**必ず「チェーン名 支店名」の形**で扱う（例: `山岡家 ひたちなか店`）。`山岡家` だけの表示は作らない。
+
+- アプリ側: `ShopNames.normalize`（`ShopNames.kt`）が読み込み時に整える
+  - 全角スペース・連続する空白を 1 つの半角スペースにまとめる
+  - `山岡家ひたちなか店` のように区切りが無いものは `山岡家 ひたちなか店` にする
+  - 支店名と判断できない語（`山岡家らーめん` など）には手を出さない
+  - `ShopNames.hasBranch` / `branchOf` で「支店名まで入っているか」を判定する（店舗追加の入力チェックに使う）
+- データ側: `tools/normalize_chain_names.py` が同梱 TSV のチェーン店名を補完する
+  - 支店名は OSM の `branch` タグ → 住所タグ（`addr:*`）→ 最寄りの地名ノード、の順で決める
+  - 地名ノードからの補完は「その場所にある支店」を表す**推定名**（公式の支店名ではない）
+  - 店名に入っている支店名（例: `ラーメンショップ桑山`）を優先し、`ラーメンショップ 桑山店` にする
+  - `--apply` で書き換え。取得結果は `tools/cache/` にキャッシュする（git 管理外）。座標の桁数と行の並びは変えない
+- `tools/fetch_osm_ramen.py` も生成時に `branch` タグから同じ形へ整える。再生成したあとは
+  `normalize_chain_names.py --apply` を通すと、地名からの補完まで揃う
+- `CHAIN_NAMES`（Python）と `KNOWN_CHAINS`（Kotlin / `ShopChains.kt`）は同じ並びを保つ
 
 ## 実装済み: 店舗検索
 
 - `ShopFinder`（`app/src/main/java/win/haya/doko/ShopFinder.kt`）が assets の TSV を読み込み、`findNearestShops(current, limit)` で近い順に返す。4 列目のカテゴリは `RegisteredShop.category` / `ShopInfo.category` に入る（無いデータは「その他」）
 - `findShopsInBounds(bounds, limit, category)` は地図用。`category` を渡すとカテゴリで絞り込む
 - 読み込みは `MainViewModel` の `viewModelScope`（Dispatchers.IO）で 1 度だけ実行。`ShopFinder.load()` は冪等
+- 同梱データと**この端末で追加した店舗**（`LocalShopStore`）を混ぜて返す。`ShopFinder.reloadLocalShops()` で読み直すと、
+  近い店舗・地図・ウィジェット・検索すべてに反映される
 - 距離計算は全店舗走査だが、上位 N 件だけを保持する挿入方式（全店舗ソートを避ける）。方位の計算は返す店舗のみ
 - 起動直後などデータ未読み込みのときは検索せず、読み込み完了後に最新の現在地で再計算する
 - ウィジェットと距離トラッカーサービスは自前で `ShopFinder.load(context)` を呼ぶ（Activity 無しで起動される場合があるため）
+
+## 実装済み: 店舗の追加（同梱データに無い店舗）
+
+同梱データはアプリの更新でしか増えないため、ユーザーが見つけた店舗をその場で登録できる。
+
+- `AddShopPage`（`AddShopPage.kt`）— 店名・カテゴリ・位置・メモを入れて「この端末に追加」
+  - チェーン店は支店名まで入れさせる（`ShopNames.hasBranch` で判定し、足りなければ保存させない）
+  - 位置は「現在地」か「地図で選ぶ」（`MapLocationPicker`。画面中央の十字＝`ic_map_crosshair.xml` が選ぶ位置）
+  - 「運営にも知らせる」（既定 ON）で `ShopReportKind.NEW_SHOP` の申請も送る。送信に失敗しても端末への保存は残す
+  - 画面下に「この端末で追加した店舗」の一覧と削除ボタンを置く
+- `LocalShops.kt` — `LocalShop`（店名・座標・カテゴリ・作成時刻）と `LocalShopStore`
+  - 保存先は `SharedPreferences`（`local_shops` / `items`）で、サーバーには送らない
+  - `RegisteredShop.userAdded` / `ShopInfo.userAdded` が立ち、ホームと近い店舗リストに「この端末で追加」と出る
+- 導線: ホームの「⋮」メニュー >「店舗を追加」、Maps の**長押し**（その座標を初期値に）、設定の「店舗を追加」
+- 追加した店舗は `ShopFinder` の検索対象に入るので、お気に入り・地図のピン・近い店舗リスト・ウィジェットでも普通の店舗として扱われる
+- 店舗情報の修正申請（`ShopReportPage`）は**登録済み店舗のみ**（情報の誤り / 閉店）。新規追加は `AddShopPage` が担当する
 
 ## 実装済み: テーマ切り替え
 
@@ -73,9 +111,15 @@
 ## 実装済み: メイン画面
 
 - 上部のタイトルは `Ramen is` + 状態（`Doko?` / 距離 / `Koko`）。スプラッシュ後にアニメーションで移動する
+- **ごちゃつきを避けるため、上部は「地図」アイコン＋「⋮」メニューだけ**にする
+  - メニュー: 店舗を追加 / お気に入り / この店舗の情報を修正 / Susutter / 情報 / 設定
+  - 以前の 4 つのアイコン縦並び・カテゴリチップ・「お気に入り優先 / 最寄り優先」チップは廃止
 - 店舗から 50m 以内（`KOKO_RADIUS_METERS`）で「Koko」表示と「ここだ！」カードに切り替わる
-- 近い店舗を最大 15 件（`MainViewModel.NEARBY_SHOP_LIMIT`）、縦スクロールのリストで表示（タップで距離・方角を切り替え、各行から地図 / お気に入り / 修正申請）
 - 画面中央のラーメン画像は方位センサーに追従して回転し、タップで別の写真に切り替わる
+- 店舗名の下は 1 行だけ（カテゴリ ・ 表示の出どころ ・ 追加した店舗か）。☆ は店舗名の右
+- 画面下は「地図で開く」と「近い店舗 N」の 2 つのボタンだけ。近い店舗リスト（最大 15 件、
+  `MainViewModel.NEARBY_SHOP_LIMIT`）はボタンで開き、行をタップすると表示がその店舗に切り替わる
+  - 手動で選んだあとは「最寄りの店舗に戻す」で自動表示に戻せる
 - ルート表示は `geo:0,0?q=lat,lon(label)`。地図アプリが無ければ Google Maps の URL をブラウザで開く
 
 ## 実装済み: 画面遷移のアニメーション
@@ -95,7 +139,8 @@
 - ホーム画面の表示は `ShopDisplaySource`（`NEAREST` / `FAVORITE` / `MANUAL`）で決まる
   - 手動選択 > お気に入り優先 > 最寄り の順。`MainViewModel.updateDisplayShop` に集約
   - `AppSettings` ではなく `FavoriteStore.isFavoriteFirst`（既定 true）に保存する
-  - 近い店舗リストのタップは地図アプリではなく `selectShop`（表示の切り替え）。地図・修正申請・お気に入りは各行のアイコン
+  - 切り替えは設定 >「お気に入りを優先」スイッチ（`SettingsPage` の `SettingsHome`）
+  - 近い店舗リストのタップは地図アプリではなく `selectShop`（表示の切り替え）。店舗ごとの操作はホームの ☆ と「⋮」メニューに集約
 - 系列店の一括登録は、☆を押したときに `AlertDialog` で「系列店すべて / この店舗のみ」を選ばせる（`MainScreen.favoritePrompt`）
 - `FavoritesPage` はお気に入り一覧（近い系列店の距離つき、削除、ホーム表示への切り替え）
 
@@ -111,6 +156,7 @@
   - 店舗カードの実測高さ（`onSizeChanged`）を右下・左下の bottom padding に反映し、カードに隠れないようにする
   - 範囲内に 0 件のときは案内カード（縮小 or 絞り込み解除）
   - 地図の何も無い所をタップすると店舗カードを閉じる（`MapEventsOverlay` を overlay の先頭に置く）
+- 同じ `MapEventsOverlay` の `longPressHelper` で、長押しした座標を初期値に店舗追加（`AppScreen.AddShop`）を開く
 - ピンは 18×24dp（`ic_map_pin.xml` / お気に入りは金の星つき `ic_map_pin_favorite.xml`）。**1 本ずつ `mutate()` した Drawable を渡す**（同じ Drawable を共有すると当たり判定の矩形が上書きされてタップできなくなる）
 - 現在地は青い点（`ic_map_current_location.xml`）、選択中の店舗は赤いリング（`ic_map_shop_ring.xml`）を Marker で重ねる。osmdroid の `Polygon` は `mOutline` が未初期化のまま `setPoints` すると NPE になるため使わない
 - **osmdroid の注意点**: `MapView.onDetach()` を自前で呼ぶと内部の `MapViewRepository` が破棄され、その後の `Marker(mapView)` が NPE になる。`setDestroyMode(false)` を設定したうえで、`DisposableEffect` の破棄時は `onPause()` だけ呼ぶ
@@ -266,11 +312,14 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `MainScreen.kt` — メイン画面（タイトルアニメーション、方角表示、近い店舗リスト、アップデート自動チェック）
 - `MapsScreen.kt` — Maps ページ（osmdroid の OpenStreetMap 地図と店舗ピン）
 - `MainViewModel.kt` — 位置情報・方位・設定・店舗検索の ViewModel
-- `ShopFinder.kt` — 同梱 TSV の読み込みと最寄り店舗計算
+- `ShopFinder.kt` — 同梱 TSV の読み込み、追加した店舗のマージ、最寄り店舗計算
+- `ShopNames.kt` — チェーン店名のルール（「チェーン名 支店名」への正規化・支店名の判定）
+- `LocalShops.kt` — この端末で追加した店舗の保存（`LocalShop` / `LocalShopStore`）
+- `AddShopPage.kt` — 店舗の追加画面と地図での位置選択
 - `AppTheme.kt` — `ThemeMode` ごとのカラースキーム、`FontMode` ごとのタイポグラフィ、`RamenTheme`
 - `FontMode.kt` / `ThemeMode.kt` / `Color.kt` — フォント・テーマ定義とカラートークン
 - `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面と `AppSettings` の永続化
-  - ホーム（先頭に「開発者にメッセージ」「店舗情報の修正申請」のクイック操作 → 表示 / 通知と位置情報 / データ / アプリ）から
+  - ホーム（先頭に「開発者にメッセージ」「店舗を追加」のクイック操作 → 表示 / 通知と位置情報 / データ / アプリ）から
     表示・通知と位置情報・バックアップ・アプリについて の 4 ページへ 1 階層だけ潜る（`SettingsRoute` + `AnimatedContent`）
   - 行は `SettingsRow`（アイコン + 見出し + 補足 + 現在値 + 矢印）と `SettingsGroup` に統一。`SectionTitle` は `BackupSection` と共用
 - `BackupManager.kt` / `BackupSection.kt` — 設定のバックアップ書き出し・読み込み
@@ -294,6 +343,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 
 - `app/src/test/java/win/haya/doko/` — Robolectric ベースのユニットテスト
   - `ShopFinderTest` — TSV のパース、最寄り検索、同梱データの網羅性（主要都市の近くに店舗がある）
+  - `ShopNamesTest` — チェーン店名の正規化（区切りの挿入）と支店名の判定
+  - `LocalShopsTest` — 追加した店舗の保存・削除と、検索（最寄り / 範囲 / 名前）への反映
   - `BackupManagerTest` / `SettingsRepositoryTest` / `LocationUtilsTest`
   - `UpdateCheckWorkerTest` / `UpdateNotificationTest`
   - `WidgetScreenshotTest` — ウィジェット各レイアウト（標準 / コンパクト / ミニマル）を `RemoteViews.apply()` で描画して PNG 出力（`@GraphicsMode(NATIVE)` + `unitTests.isIncludeAndroidResources = true` が必要）
@@ -374,6 +425,9 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - [x] Maps ページ（OpenStreetMap タイル + 店舗ピン、パン・ズーム自由）
 - [x] ピンのタップで店舗カードが出ることの実機確認（moto g66j 5G で確認）
 - [ ] 店舗データのフィールド拡張（都道府県・営業時間など）と絞り込み UI
+- [ ] チェーン店の支店名のうち、OSM に `branch` が無いものは地名からの推定（`丸源ラーメン 新栄町店` など）。
+      公式の支店名に置き換えたい場合は `tools/curated/` に追記する
+- [ ] 店舗追加画面の実機確認（現在地 / 地図で選ぶ / 運営に送信 / 削除）
 - [ ] バックアップ機能の実機動作確認（設定の書き出し・読み込み・共有）
 - [ ] Susutter の実機確認（パスキー登録 → 投稿 → フィード → いいね → 削除）。検証時はスマホの Wi-Fi が切れていると `UnknownHostException` になるだけなので、まず通信を有効にする
 - [ ] Susutter のリリースビルド確認（release の assetlinks は登録済みだが、実際にリリース APK での登録は未検証）

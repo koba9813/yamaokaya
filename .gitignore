@@ -22,3 +22,4 @@ web/.wrangler/
 # Python
 __pycache__/
 *.pyc
+tools/cache/

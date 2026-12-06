@@ -137,7 +137,7 @@ class FavoritesTest {
         assertTrue(chain.key.startsWith("chain|"))
         assertTrue(shop.key.startsWith("shop|"))
         assertTrue(chain.key != shop.key)
-        assertEquals("山岡家", chain.label)
+        assertEquals("山岡家（系列店すべて）", chain.label)
         assertEquals("山岡家 水戸店", shop.label)
     }
 }

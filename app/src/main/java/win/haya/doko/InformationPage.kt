@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -117,7 +118,7 @@ internal fun InformationPage(
                     icon = Icons.Filled.Search,
                     iconTint = MaterialTheme.colorScheme.secondary,
                     title = "近い店舗をまとめて表示",
-                    body = "現在地から近い店舗を最大5件、距離順に並べます。タップすると地図アプリで経路を開きます。"
+                    body = "現在地から近い店舗を最大15件、距離順に並べます。タップすると、その店舗の距離と方角にホーム画面が切り替わります。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Widgets,
@@ -129,7 +130,13 @@ internal fun InformationPage(
                     icon = Icons.Filled.Palette,
                     iconTint = MaterialTheme.colorScheme.secondary,
                     title = "テーマとフォント",
-                    body = "ダーク / ライト / レッドの3テーマと、2種類のフォントを設定画面から選べます。"
+                    body = "ダーク / ライトの2テーマと、2種類のフォントを設定画面から選べます。"
+                )
+                FeatureItem(
+                    icon = Icons.Filled.AddLocationAlt,
+                    iconTint = MaterialTheme.colorScheme.secondary,
+                    title = "店舗の追加",
+                    body = "マップに出てこないラーメン店を登録できます。ホーム画面のメニューか、地図の長押しから追加すると、すぐに近い店舗リストと地図に表示されます。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Notifications,

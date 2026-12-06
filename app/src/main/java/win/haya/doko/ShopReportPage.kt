@@ -46,6 +46,9 @@ import kotlinx.coroutines.launch
 private const val MAX_SHOP_NAME_LENGTH = 60
 private const val MAX_COMMENT_LENGTH = 1000
 
+/** 修正申請で選べる種類。店舗の追加は [AddShopPage] が担当する。 */
+private val REPORT_KINDS = listOf(ShopReportKind.WRONG_INFO, ShopReportKind.CLOSED)
+
 /** カテゴリの選択肢。同梱データのカテゴリに「その他」を加えたもの。 */
 private val REPORT_CATEGORIES = listOf(
     "醤油", "豚骨", "味噌", "塩", "家系", "二郎系", "煮干し",
@@ -55,13 +58,13 @@ private val REPORT_CATEGORIES = listOf(
 /**
  * 店舗情報の修正申請画面。
  *
- * メッセージ機能とは別の経路で、店舗単位の申請を送る。
- * [target] に店舗を渡すと、その店舗の情報を初期値として入力欄に載せる。
+ * メッセージ機能とは別の経路で、登録済み店舗の訂正・閉店を知らせる。
+ * マップにない店舗の追加は [AddShopPage] で行う。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShopReportPage(
-    target: ShopInfo?,
+    target: ShopInfo,
     currentCoordinates: Coordinates?,
     onClose: () -> Unit
 ) {
@@ -69,10 +72,10 @@ internal fun ShopReportPage(
     val scope = rememberCoroutineScope()
     val appVersion = remember { getAppVersionName(context) }
 
-    var kind by remember { mutableStateOf(if (target == null) ShopReportKind.NEW_SHOP else ShopReportKind.WRONG_INFO) }
-    var shopName by remember { mutableStateOf(target?.name.orEmpty()) }
-    var category by remember { mutableStateOf(target?.category ?: DEFAULT_SHOP_CATEGORY) }
-    var coordinates by remember { mutableStateOf(target?.coordinates ?: currentCoordinates) }
+    var kind by remember { mutableStateOf(ShopReportKind.WRONG_INFO) }
+    var shopName by remember { mutableStateOf(target.name) }
+    var category by remember { mutableStateOf(target.category) }
+    var coordinates by remember { mutableStateOf<Coordinates?>(target.coordinates) }
     var comment by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -137,7 +140,7 @@ internal fun ShopReportPage(
 
             SectionTitle(title = "申請の種類")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShopReportKind.entries.forEach { entry ->
+                REPORT_KINDS.forEach { entry ->
                     FilterChip(
                         selected = entry == kind,
                         onClick = {
@@ -210,11 +213,7 @@ internal fun ShopReportPage(
                             Text("現在地を使う")
                         }
                         OutlinedButton(
-                            onClick = {
-                                val base = target?.coordinates ?: currentCoordinates
-                                coordinates = base
-                            },
-                            enabled = target != null,
+                            onClick = { coordinates = target.coordinates },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("元に戻す")
@@ -255,12 +254,6 @@ internal fun ShopReportPage(
                     scope.launch {
                         busy = true
                         errorMessage = null
-                        val needsCoordinates = kind == ShopReportKind.NEW_SHOP
-                        if (needsCoordinates && coordinates == null) {
-                            errorMessage = "マップにない店舗の申請には座標が必要です。現在地で登録してください。"
-                            busy = false
-                            return@launch
-                        }
                         try {
                             FeedbackApi.submitShopReport(
                                 ShopReport(

@@ -8,6 +8,9 @@ import android.util.Log
  *
  * データは OpenStreetMap（ODbL 1.0）由来で、`tools/fetch_osm_ramen.py` で再生成する。
  * 読み込みは重いので [load] を一度だけ呼び、以降はメモリ上のリストを使う。
+ *
+ * この端末で追加した店舗（[LocalShopStore]）は同梱データに混ぜて扱う。追加・削除のあとは
+ * [reloadLocalShops] を呼び直すと、近い店舗リスト・地図・ウィジェットにそのまま反映される。
  */
 object ShopFinder {
 
@@ -16,6 +19,15 @@ object ShopFinder {
     /** 店名の共通部分がこの数以上あればチェーンとみなす。 */
     internal const val MIN_CHAIN_BRANCHES = 3
 
+    /** 同梱データ（都道府県順に並んでいる）。 */
+    @Volatile
+    private var bundledShops: List<RegisteredShop> = emptyList()
+
+    /** この端末で追加した店舗。 */
+    @Volatile
+    private var localShops: List<RegisteredShop> = emptyList()
+
+    /** 同梱データと追加店舗を混ぜたもの（緯度の昇順）。 */
     @Volatile
     private var shops: List<RegisteredShop> = emptyList()
 
@@ -31,7 +43,8 @@ object ShopFinder {
         if (loaded) return
         synchronized(this) {
             if (loaded) return
-            shops = try {
+            val context = context.applicationContext
+            bundledShops = try {
                 context.assets.open(ASSET_NAME).bufferedReader().use { reader ->
                     parseLines(reader.lineSequence())
                 }
@@ -39,9 +52,37 @@ object ShopFinder {
                 Log.w("ShopFinder", "店舗データの読み込みに失敗しました", e)
                 emptyList()
             }
-            chainCounts = shops.groupingBy { baseNameOf(it.name) }.eachCount()
+            localShops = readLocalShops(context)
+            rebuild()
             loaded = true
         }
+    }
+
+    /**
+     * この端末で追加した店舗を読み直す。
+     * 追加・削除のあとに呼ぶと、検索結果に反映される。
+     */
+    fun reloadLocalShops(context: Context) {
+        synchronized(this) {
+            localShops = readLocalShops(context.applicationContext)
+            if (loaded) rebuild()
+        }
+    }
+
+    /** この端末で追加した店舗（削除などの管理用）。 */
+    fun getLocalShops(): List<RegisteredShop> = localShops
+
+    /** 追加した店舗を保存し、検索対象に加える。同じ店舗が登録済みなら false。 */
+    fun addLocalShop(context: Context, shop: LocalShop): Boolean {
+        val added = LocalShopStore(context).add(shop)
+        if (added) reloadLocalShops(context)
+        return added
+    }
+
+    /** 追加した店舗を削除し、検索対象から外す。 */
+    fun removeLocalShop(context: Context, key: String) {
+        LocalShopStore(context).remove(key)
+        reloadLocalShops(context)
     }
 
     /** 店舗データを読み込み済みか。読み込み前は [findNearestShops] が空リストを返す。 */
@@ -72,15 +113,7 @@ object ShopFinder {
             if (nearest.size > safeLimit) nearest.removeAt(nearest.size - 1)
         }
 
-        return nearest.map { (shop, distance) ->
-            ShopInfo(
-                name = shop.name,
-                coordinates = shop.coordinates,
-                distanceMeters = distance,
-                bearingDegrees = calculateBearing(current, shop.coordinates),
-                category = shop.category
-            )
-        }
+        return nearest.map { (shop, distance) -> toShopInfo(shop, current, distance) }
     }
 
     /**
@@ -181,12 +214,17 @@ object ShopFinder {
         findChainShops(chain, current, limit = 1).firstOrNull()
 
     /** 店舗と現在地から、距離・方角つきの [ShopInfo] を作る。 */
-    fun toShopInfo(shop: RegisteredShop, current: Coordinates): ShopInfo = ShopInfo(
+    fun toShopInfo(
+        shop: RegisteredShop,
+        current: Coordinates,
+        distanceMeters: Float = calculateDistanceMeters(current, shop.coordinates)
+    ): ShopInfo = ShopInfo(
         name = shop.name,
         coordinates = shop.coordinates,
-        distanceMeters = calculateDistanceMeters(current, shop.coordinates),
+        distanceMeters = distanceMeters,
         bearingDegrees = calculateBearing(current, shop.coordinates),
-        category = shop.category
+        category = shop.category,
+        userAdded = shop.userAdded
     )
 
     /**
@@ -217,6 +255,8 @@ object ShopFinder {
     /**
      * TSV（`緯度<TAB>経度<TAB>店名<TAB>カテゴリ`）を店舗リストに変換する。
      * `#` で始まる行と空行は無視し、解釈できない行は読み飛ばす。
+     *
+     * 店名はこの時点で [ShopNames.normalize] を通し、チェーン店は「チェーン名 支店名」の形に整える。
      */
     internal fun parseLines(lines: Sequence<String>): List<RegisteredShop> {
         return lines
@@ -227,7 +267,7 @@ object ShopFinder {
 
                 val lat = columns[0].trim().toDoubleOrNull() ?: return@mapNotNull null
                 val lon = columns[1].trim().toDoubleOrNull() ?: return@mapNotNull null
-                val name = columns[2].trim()
+                val name = ShopNames.normalize(columns[2].trim())
                 if (name.isEmpty()) return@mapNotNull null
                 if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
 
@@ -239,5 +279,22 @@ object ShopFinder {
                 RegisteredShop(Coordinates(lat, lon), name, category)
             }
             .toList()
+    }
+
+    // --- 端末内で追加した店舗 ------------------------------------------------
+
+    private fun readLocalShops(context: Context): List<RegisteredShop> =
+        try {
+            LocalShopStore(context).shops().map { it.toRegisteredShop() }
+        } catch (error: Exception) {
+            Log.w("ShopFinder", "追加した店舗の読み込みに失敗しました", error)
+            emptyList()
+        }
+
+    /** 同梱データと追加店舗を混ぜ直し、チェーン判定の索引も作り直す。 */
+    private fun rebuild() {
+        val merged = (bundledShops + localShops).sortedBy { it.coordinates.lat }
+        shops = merged
+        chainCounts = merged.groupingBy { baseNameOf(it.name) }.eachCount()
     }
 }

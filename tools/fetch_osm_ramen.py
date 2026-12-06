@@ -13,6 +13,10 @@
 `tools/curated/*.tsv` に手動キュレーションした店舗があれば、OSM のデータに
 重複排除してマージする（OSM に未登録の店舗や座標の補正を反映するため）。
 
+チェーン店（KNOWN_CHAINS）は「チェーン名 支店名」の形に統一する。OSM の `branch`
+タグがあればそれを使い、無ければ店名のままにする。残りは生成後に
+`python tools/normalize_chain_names.py --apply` で最寄りの地名から補完する。
+
 使い方:
     python tools/fetch_osm_ramen.py
 
@@ -279,6 +283,37 @@ def normalize_name(name: str) -> str | None:
     return cleaned
 
 
+def chain_of(name: str) -> str | None:
+    """店名に含まれる既知のチェーン名。チェーン店でなければ None。"""
+    for chain in CHAINS_BY_LENGTH:
+        if chain in name:
+            return chain
+    return None
+
+
+def compose_chain_name(name: str, tags: dict) -> str:
+    """チェーン店は「チェーン名 支店名」の形に整える。
+
+    店名に支店名が入っていれば区切りだけ整え、入っていなければ `branch` タグを使う。
+    どちらも無い場合は店名だけを残す（`tools/normalize_chain_names.py` で地名から補完する）。
+    """
+    chain = chain_of(name)
+    if chain is None:
+        return name
+
+    head, rest = name.split(chain, 1)
+    rest = rest.strip()
+    if rest and rest.endswith("店") and rest != "店":
+        return f"{head}{chain} {rest}"
+
+    branch = normalize_name(tags.get("branch") or "")
+    if branch:
+        if not branch.endswith("店"):
+            branch = f"{branch}店"
+        return f"{head}{chain} {branch}"
+    return name
+
+
 def cuisine_tags(tags: dict) -> str:
     return (tags.get("cuisine") or "").lower()
 
@@ -355,7 +390,13 @@ def collect(elements: list[dict], shops: dict[tuple[str, int], tuple[float, floa
         if not (min_lat <= lat <= max_lat and min_lon <= lon <= max_lon):
             continue
 
-        shops[element_id] = (round(lat, 5), round(lon, 5), name, categorize(name, tags))
+        display_name = compose_chain_name(name, tags)
+        shops[element_id] = (
+            round(lat, 5),
+            round(lon, 5),
+            display_name,
+            categorize(display_name, tags),
+        )
 
 
 def dedupe_by_place(

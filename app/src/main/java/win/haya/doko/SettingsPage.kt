@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
@@ -104,9 +105,11 @@ private enum class SettingsRoute(val title: String, val subtitle: String) {
 @Composable
 internal fun SettingsPage(
     appSettings: AppSettings,
+    favoriteFirst: Boolean,
+    onFavoriteFirstChange: (Boolean) -> Unit,
     onSettingsChanged: (AppSettings) -> Unit,
     onOpenFeedback: () -> Unit,
-    onOpenShopReport: () -> Unit,
+    onOpenAddShop: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -201,8 +204,10 @@ internal fun SettingsPage(
             when (target) {
                 SettingsRoute.HOME -> SettingsHome(
                     settings = settings,
+                    favoriteFirst = favoriteFirst,
+                    onFavoriteFirstChange = onFavoriteFirstChange,
                     onOpenFeedback = onOpenFeedback,
-                    onOpenShopReport = onOpenShopReport,
+                    onOpenAddShop = onOpenAddShop,
                     onOpenRoute = { route = it },
                     onSettingsChanged = apply,
                     modifier = pageModifier
@@ -254,8 +259,10 @@ internal fun SettingsPage(
 @Composable
 private fun SettingsHome(
     settings: AppSettings,
+    favoriteFirst: Boolean,
+    onFavoriteFirstChange: (Boolean) -> Unit,
     onOpenFeedback: () -> Unit,
-    onOpenShopReport: () -> Unit,
+    onOpenAddShop: () -> Unit,
     onOpenRoute: (SettingsRoute) -> Unit,
     onSettingsChanged: (AppSettings) -> Unit,
     modifier: Modifier = Modifier
@@ -278,10 +285,10 @@ private fun SettingsHome(
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             SettingsRow(
-                icon = Icons.Filled.Edit,
-                title = "店舗情報の修正を申請",
-                subtitle = "マップにない店舗・カテゴリの誤り・閉店を知らせる",
-                onClick = onOpenShopReport,
+                icon = Icons.Filled.Add,
+                title = "店舗を追加",
+                subtitle = "マップにないラーメン店を登録する（この端末に保存）",
+                onClick = onOpenAddShop,
                 highlight = true
             )
         }
@@ -306,6 +313,14 @@ private fun SettingsHome(
                 title = "フォント",
                 trailingText = settings.fontMode.displayName,
                 onClick = { onOpenRoute(SettingsRoute.APPEARANCE) }
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            SettingsSwitchRow(
+                icon = Icons.Filled.Star,
+                title = "お気に入りを優先",
+                subtitle = "お気に入りの系列店があれば、最寄りより優先して表示する",
+                checked = favoriteFirst,
+                onCheckedChange = onFavoriteFirstChange
             )
         }
 

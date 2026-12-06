@@ -18,8 +18,13 @@ data class FavoriteShop(
 ) {
     val isChain: Boolean get() = chain != null
 
-    /** 一覧やカードに出す名前。 */
-    val label: String get() = chain ?: name
+    /**
+     * 一覧やカードに出す名前。
+     *
+     * チェーン店は系列店をまとめた 1 件なので、店名ではなく「山岡家（系列店すべて）」と出す。
+     * 一番近い系列店の店名は、一覧の 2 行目に別途表示する。
+     */
+    val label: String get() = chain?.let { "$it（系列店すべて）" } ?: name
 
     /** 保存・削除に使う一意キー。 */
     val key: String
