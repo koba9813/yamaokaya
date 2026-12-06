@@ -23,6 +23,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -34,11 +36,20 @@ import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs
 
 DB_PATH = os.environ.get("RAMEN_DB", "feedback.db")
 HOST = os.environ.get("RAMEN_HOST", "127.0.0.1")
 PORT = int(os.environ.get("RAMEN_PORT", "8789"))
 RATE_LIMIT_PER_MINUTE = int(os.environ.get("RAMEN_RATE_LIMIT", "12"))
+
+# 開発者向け GUI（/admin）。パスワード未設定なら管理画面は無効（404）。
+ADMIN_PASSWORD = os.environ.get("RAMEN_ADMIN_PASSWORD", "")
+ADMIN_UI_PATH = Path(__file__).resolve().with_name("admin_ui.html")
+ADMIN_COOKIE = "ramen_admin"
+ADMIN_SESSION_SECONDS = 12 * 60 * 60
+ADMIN_LOGIN_LIMIT_PER_MINUTE = int(os.environ.get("RAMEN_ADMIN_LOGIN_LIMIT", "10"))
 
 MAX_BODY_BYTES = 16 * 1024
 MAX_MESSAGE_LENGTH = 2000
@@ -54,6 +65,9 @@ THREAD_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
 # シンプルなレート制限（IP ごとの投稿時刻）。
 _rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 _rate_lock = threading.Lock()
+
+# 管理画面のログイン試行（IP ごと）。
+_admin_login_buckets: dict[str, deque[float]] = defaultdict(deque)
 
 
 def now_iso() -> str:
@@ -106,9 +120,52 @@ def init_db() -> None:
 
 
 def hash_token(token: str) -> str:
-    import hashlib
-
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def admin_enabled() -> bool:
+    return bool(ADMIN_PASSWORD)
+
+
+def admin_sign(expires: str) -> str:
+    return hmac.new(
+        ADMIN_PASSWORD.encode("utf-8"), f"admin:{expires}".encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+
+
+def admin_session_token() -> str:
+    expires = str(int(time.time()) + ADMIN_SESSION_SECONDS)
+    return f"{expires}.{admin_sign(expires)}"
+
+
+def admin_session_valid(token: str) -> bool:
+    if not ADMIN_PASSWORD or not token:
+        return False
+    expires, _, mac = token.partition(".")
+    if not expires.isdigit() or not mac:
+        return False
+    if int(expires) < int(time.time()):
+        return False
+    return hmac.compare_digest(mac, admin_sign(expires))
+
+
+def cookie_value(header: str, name: str) -> str:
+    for part in header.split(";"):
+        key, _, value = part.strip().partition("=")
+        if key == name:
+            return value.strip()
+    return ""
+
+
+def check_admin_login_rate(client_ip: str) -> None:
+    window_start = time.monotonic() - 60
+    with _rate_lock:
+        bucket = _admin_login_buckets[client_ip]
+        while bucket and bucket[0] < window_start:
+            bucket.popleft()
+        if len(bucket) >= ADMIN_LOGIN_LIMIT_PER_MINUTE:
+            raise ApiError(429, "試行が多すぎます。しばらく待ってからお試しください")
+        bucket.append(time.monotonic())
 
 
 class ApiError(Exception):
@@ -175,6 +232,13 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/health", "/api/v1/health"):
                 self.send_json(200, {"status": "ok", "time": now_iso()})
                 return
+            if path in ("/admin", "/admin/"):
+                self.serve_admin_ui()
+                return
+            if path.startswith("/admin/api/"):
+                self.admin_required()
+                self.handle_admin_get(path)
+                return
             match = re.fullmatch(r"/api/v1/threads/([A-Za-z0-9_-]{8,32})", path)
             if match:
                 self.handle_get_thread(match.group(1))
@@ -188,8 +252,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         try:
-            check_rate_limit(self.client_ip())
             path = self.path.split("?")[0].rstrip("/")
+            if path == "/admin/api/login":
+                self.handle_admin_login()
+                return
+            if path.startswith("/admin/api/"):
+                self.admin_required()
+                self.handle_admin_post(path)
+                return
+            check_rate_limit(self.client_ip())
             if path == "/api/v1/threads":
                 self.handle_create_thread()
                 return
@@ -291,6 +362,210 @@ class Handler(BaseHTTPRequestHandler):
             )
         self.send_json(201, {"report_id": report_id, "created_at": timestamp})
 
+    # --- 管理画面（開発者向け GUI） -----------------------------------------
+    def serve_admin_ui(self) -> None:
+        if not admin_enabled():
+            raise ApiError(404, "not found")
+        try:
+            body = ADMIN_UI_PATH.read_bytes()
+        except OSError:
+            raise ApiError(500, "管理画面のファイルが見つかりません") from None
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def admin_required(self) -> None:
+        if not admin_enabled():
+            raise ApiError(404, "not found")
+        token = cookie_value(self.headers.get("Cookie", ""), ADMIN_COOKIE)
+        if not admin_session_valid(token):
+            raise ApiError(401, "ログインが必要です")
+
+    def handle_admin_login(self) -> None:
+        if not admin_enabled():
+            raise ApiError(404, "not found")
+        check_admin_login_rate(self.client_ip())
+        payload = self.read_json()
+        password = payload.get("password")
+        if not isinstance(password, str) or not hmac.compare_digest(password, ADMIN_PASSWORD):
+            raise ApiError(401, "パスワードが違います")
+        attributes = [
+            f"{ADMIN_COOKIE}={admin_session_token()}",
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Strict",
+            f"Max-Age={ADMIN_SESSION_SECONDS}",
+        ]
+        if self.headers.get("X-Forwarded-Proto", "").lower() == "https":
+            attributes.append("Secure")
+        self.send_json(200, {"ok": True}, cookies=["; ".join(attributes)])
+
+    def handle_admin_get(self, path: str) -> None:
+        if path in ("/admin/api/session", "/admin/api/summary"):
+            self.send_json(200, {"ok": True, "threads": self.admin_threads()})
+            return
+        if path == "/admin/api/threads":
+            self.send_json(200, {"threads": self.admin_threads()})
+            return
+        match = re.fullmatch(r"/admin/api/threads/([A-Za-z0-9_-]{8,32})", path)
+        if match:
+            self.send_json(200, self.admin_thread_detail(match.group(1)))
+            return
+        if path == "/admin/api/reports":
+            query = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            status = (query.get("status") or ["open"])[0]
+            self.send_json(200, {"reports": self.admin_reports(status)})
+            return
+        if path == "/admin/api/reports.tsv":
+            self.serve_reports_tsv()
+            return
+        raise ApiError(404, "not found")
+
+    def handle_admin_post(self, path: str) -> None:
+        if path == "/admin/api/logout":
+            self.send_json(
+                200,
+                {"ok": True},
+                cookies=[f"{ADMIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"],
+            )
+            return
+        match = re.fullmatch(r"/admin/api/threads/([A-Za-z0-9_-]{8,32})/messages", path)
+        if match:
+            self.admin_reply(match.group(1))
+            return
+        match = re.fullmatch(r"/admin/api/threads/([A-Za-z0-9_-]{8,32})", path)
+        if match:
+            self.admin_set_thread_closed(match.group(1))
+            return
+        match = re.fullmatch(r"/admin/api/reports/([A-Za-z0-9_-]{8,32})", path)
+        if match:
+            self.admin_set_report_status(match.group(1))
+            return
+        raise ApiError(404, "not found")
+
+    def admin_threads(self) -> list[dict]:
+        with connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT t.id, t.category, t.closed, t.created_at, t.updated_at, t.app_version,
+                       (SELECT COUNT(*) FROM messages m WHERE m.thread_id = t.id) AS message_count,
+                       (SELECT body FROM messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) AS last_body,
+                       (SELECT role FROM messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) AS last_role,
+                       (SELECT created_at FROM messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) AS last_at
+                FROM threads t
+                ORDER BY t.closed, t.updated_at DESC
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def admin_thread_detail(self, thread_id: str) -> dict:
+        with connect() as connection:
+            thread = connection.execute(
+                "SELECT id, category, closed, created_at, updated_at, app_version"
+                " FROM threads WHERE id = ?",
+                (thread_id,),
+            ).fetchone()
+            if thread is None:
+                raise ApiError(404, "スレッドが見つかりません")
+            messages = connection.execute(
+                "SELECT id, role, body, created_at FROM messages WHERE thread_id = ? ORDER BY id",
+                (thread_id,),
+            ).fetchall()
+        return {
+            "thread": dict(thread),
+            "messages": [dict(row) for row in messages],
+        }
+
+    def admin_reply(self, thread_id: str) -> None:
+        payload = self.read_json()
+        body = require_text(payload.get("body"), "body", MAX_MESSAGE_LENGTH)
+        timestamp = now_iso()
+        with connect() as connection:
+            thread = connection.execute(
+                "SELECT id FROM threads WHERE id = ?", (thread_id,)
+            ).fetchone()
+            if thread is None:
+                raise ApiError(404, "スレッドが見つかりません")
+            cursor = connection.execute(
+                "INSERT INTO messages (thread_id, role, body, created_at) VALUES (?, 'dev', ?, ?)",
+                (thread_id, body, timestamp),
+            )
+            connection.execute(
+                "UPDATE threads SET updated_at = ?, closed = 0 WHERE id = ?", (timestamp, thread_id)
+            )
+        self.send_json(201, {"message_id": cursor.lastrowid, "created_at": timestamp})
+
+    def admin_set_thread_closed(self, thread_id: str) -> None:
+        payload = self.read_json()
+        closed = bool(payload.get("closed"))
+        with connect() as connection:
+            thread = connection.execute(
+                "SELECT id FROM threads WHERE id = ?", (thread_id,)
+            ).fetchone()
+            if thread is None:
+                raise ApiError(404, "スレッドが見つかりません")
+            connection.execute(
+                "UPDATE threads SET closed = ?, updated_at = ? WHERE id = ?",
+                (1 if closed else 0, now_iso(), thread_id),
+            )
+        self.send_json(200, {"ok": True, "closed": closed})
+
+    def admin_reports(self, status: str) -> list[dict]:
+        if status not in ("open", "resolved", "rejected", "all"):
+            raise ApiError(400, "status の指定が正しくありません")
+        query = "SELECT * FROM shop_reports"
+        parameters: tuple = ()
+        if status != "all":
+            query += " WHERE status = ?"
+            parameters = (status,)
+        query += " ORDER BY created_at DESC"
+        with connect() as connection:
+            rows = connection.execute(query, parameters).fetchall()
+        return [dict(row) for row in rows]
+
+    def admin_set_report_status(self, report_id: str) -> None:
+        payload = self.read_json()
+        status = payload.get("status")
+        if status not in ("open", "resolved", "rejected"):
+            raise ApiError(400, "status は open/resolved/rejected のいずれかです")
+        with connect() as connection:
+            report = connection.execute(
+                "SELECT id FROM shop_reports WHERE id = ?", (report_id,)
+            ).fetchone()
+            if report is None:
+                raise ApiError(404, "申請が見つかりません")
+            connection.execute("UPDATE shop_reports SET status = ? WHERE id = ?", (status, report_id))
+        self.send_json(200, {"ok": True, "status": status})
+
+    def serve_reports_tsv(self) -> None:
+        """同梱データに取り込める TSV（緯度・経度・店名・カテゴリ）を返す。"""
+        with connect() as connection:
+            rows = connection.execute(
+                "SELECT shop_name, category, lat, lon FROM shop_reports"
+                " WHERE kind = 'new_shop' AND status = 'open'"
+                " AND lat IS NOT NULL AND lon IS NOT NULL ORDER BY created_at"
+            ).fetchall()
+        lines = [
+            f"{row['lat']:.5f}\t{row['lon']:.5f}\t{row['shop_name']}\t{row['category'] or 'その他'}"
+            for row in rows
+        ]
+        body = ("\n".join(lines) + "\n" if lines else "").encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/tab-separated-values; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header(
+            "Content-Disposition", 'attachment; filename="ramen-report-shops.tsv"'
+        )
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     # --- 補助 ---------------------------------------------------------------
     def load_thread(self, thread_id: str, token: str) -> tuple[list[sqlite3.Row], str, int, str]:
         with connect() as connection:
@@ -338,7 +613,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "JSON オブジェクトで送信してください")
         return payload
 
-    def send_json(self, status: int, payload: dict) -> None:
+    def send_json(self, status: int, payload: dict, cookies: list[str] | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -347,6 +622,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        for cookie in cookies or []:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 

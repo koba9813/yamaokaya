@@ -32,6 +32,8 @@ class ApiTestCase(unittest.TestCase):
         # 環境変数を読み直すため、モジュールの定数を上書きする
         ramen_feedback_api.DB_PATH = os.environ["RAMEN_DB"]
         ramen_feedback_api.RATE_LIMIT_PER_MINUTE = 1000
+        ramen_feedback_api.ADMIN_PASSWORD = "test-password"
+        ramen_feedback_api.ADMIN_LOGIN_LIMIT_PER_MINUTE = 1000
         ramen_feedback_api.init_db()
         cls.api = ramen_feedback_api
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), ramen_feedback_api.Handler)
@@ -59,6 +61,34 @@ class ApiTestCase(unittest.TestCase):
                 return response.status, json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read().decode("utf-8"))
+
+    def request_raw(
+        self,
+        method: str,
+        path: str,
+        payload: dict | None = None,
+        headers: dict | None = None,
+    ) -> tuple[int, dict, str]:
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request = urllib.request.Request(self.base_url + path, data=data, method=method)
+        if data is not None:
+            request.add_header("Content-Type", "application/json")
+        for key, value in (headers or {}).items():
+            request.add_header(key, value)
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return response.status, dict(response.headers), response.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            return error.code, dict(error.headers), error.read().decode("utf-8")
+
+    def admin_login(self) -> str:
+        status, headers, body = self.request_raw(
+            "POST", "/admin/api/login", {"password": "test-password"}
+        )
+        self.assertEqual(status, 200, body)
+        cookie = headers.get("Set-Cookie", "").split(";")[0]
+        self.assertTrue(cookie.startswith("ramen_admin="), headers)
+        return cookie
 
     def create_thread(self, body: str = "起動時にクラッシュします") -> tuple[str, str]:
         status, payload = self.request(
@@ -157,6 +187,132 @@ class ApiTestCase(unittest.TestCase):
             "POST",
             "/api/v1/shop-reports",
             {"kind": "new_shop", "shop_name": "範囲外", "lat": 0.0, "lon": 0.0},
+        )
+        self.assertEqual(status, 400)
+
+    # --- 管理画面（/admin） -------------------------------------------------
+    def test_admin_requires_login(self) -> None:
+        status, _, _ = self.request_raw("GET", "/admin/api/threads")
+        self.assertEqual(status, 401)
+
+        status, _, _ = self.request_raw("POST", "/admin/api/login", {"password": "wrong"})
+        self.assertEqual(status, 401)
+
+        status, _, _ = self.request_raw(
+            "GET", "/admin/api/threads", headers={"Cookie": "ramen_admin=999.deadbeef"}
+        )
+        self.assertEqual(status, 401)
+
+    def test_admin_ui_is_served(self) -> None:
+        cookie = self.admin_login()
+        status, headers, body = self.request_raw("GET", "/admin", headers={"Cookie": cookie})
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", headers.get("Content-Type", ""))
+        self.assertIn("Ramen is Doko?", body)
+
+    def test_admin_disabled_without_password(self) -> None:
+        original = self.api.ADMIN_PASSWORD
+        self.api.ADMIN_PASSWORD = ""
+        try:
+            status, _, _ = self.request_raw("GET", "/admin")
+            self.assertEqual(status, 404)
+            status, _, _ = self.request_raw("POST", "/admin/api/login", {"password": "x"})
+            self.assertEqual(status, 404)
+        finally:
+            self.api.ADMIN_PASSWORD = original
+
+    def test_admin_reply_and_close(self) -> None:
+        thread_id, token = self.create_thread("管理画面からの返信テスト")
+        cookie = self.admin_login()
+
+        status, _, body = self.request_raw(
+            "GET", "/admin/api/threads", headers={"Cookie": cookie}
+        )
+        self.assertEqual(status, 200)
+        threads = json.loads(body)["threads"]
+        self.assertTrue(any(thread["id"] == thread_id for thread in threads))
+
+        status, _, body = self.request_raw(
+            "POST",
+            f"/admin/api/threads/{thread_id}/messages",
+            {"body": "修正版を公開しました"},
+            headers={"Cookie": cookie},
+        )
+        self.assertEqual(status, 201, body)
+
+        status, payload = self.request("GET", f"/api/v1/threads/{thread_id}", token=token)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["messages"][-1]["role"], "dev")
+        self.assertEqual(payload["messages"][-1]["body"], "修正版を公開しました")
+
+        status, _, body = self.request_raw(
+            "POST", f"/admin/api/threads/{thread_id}", {"closed": True}, headers={"Cookie": cookie}
+        )
+        self.assertEqual(status, 200, body)
+
+        status, _, body = self.request_raw(
+            "GET", f"/admin/api/threads/{thread_id}", headers={"Cookie": cookie}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["thread"]["closed"])
+
+        # アプリ側からも終了状態が見える
+        status, payload = self.request("GET", f"/api/v1/threads/{thread_id}", token=token)
+        self.assertTrue(payload["closed"])
+
+    def test_admin_reports_flow(self) -> None:
+        cookie = self.admin_login()
+        status, payload = self.request(
+            "POST",
+            "/api/v1/shop-reports",
+            {
+                "kind": "new_shop",
+                "shop_name": "GUI テスト店",
+                "category": "醤油",
+                "lat": 36.11111,
+                "lon": 140.22222,
+                "comment": "管理画面から確認する店舗",
+            },
+        )
+        self.assertEqual(status, 201, payload)
+        report_id = payload["report_id"]
+
+        status, _, body = self.request_raw(
+            "GET", "/admin/api/reports?status=open", headers={"Cookie": cookie}
+        )
+        self.assertEqual(status, 200)
+        reports = json.loads(body)["reports"]
+        self.assertTrue(any(report["id"] == report_id for report in reports))
+
+        status, headers, body = self.request_raw(
+            "GET", "/admin/api/reports.tsv", headers={"Cookie": cookie}
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("tab-separated-values", headers.get("Content-Type", ""))
+        self.assertIn("GUI テスト店", body)
+
+        status, _, body = self.request_raw(
+            "POST",
+            f"/admin/api/reports/{report_id}",
+            {"status": "resolved"},
+            headers={"Cookie": cookie},
+        )
+        self.assertEqual(status, 200, body)
+
+        status, _, body = self.request_raw(
+            "GET", "/admin/api/reports?status=resolved", headers={"Cookie": cookie}
+        )
+        self.assertTrue(any(item["id"] == report_id for item in json.loads(body)["reports"]))
+
+        status, _, body = self.request_raw(
+            "GET", "/admin/api/reports?status=open", headers={"Cookie": cookie}
+        )
+        self.assertFalse(any(item["id"] == report_id for item in json.loads(body)["reports"]))
+
+    def test_admin_rejects_invalid_status(self) -> None:
+        cookie = self.admin_login()
+        status, _, _ = self.request_raw(
+            "GET", "/admin/api/reports?status=bogus", headers={"Cookie": cookie}
         )
         self.assertEqual(status, 400)
 

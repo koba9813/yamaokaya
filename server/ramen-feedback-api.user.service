@@ -9,6 +9,8 @@ Environment=RAMEN_DB=%h/.local/share/ramen-feedback/feedback.db
 Environment=RAMEN_HOST=127.0.0.1
 Environment=RAMEN_PORT=8789
 Environment=PYTHONUNBUFFERED=1
+# 管理画面（/admin）のパスワードはこのファイルにだけ置く（リポジトリには入れない）
+EnvironmentFile=-%h/.config/ramen-feedback.env
 ExecStart=/usr/bin/python3 %h/ramen-feedback/ramen_feedback_api.py
 Restart=always
 RestartSec=3

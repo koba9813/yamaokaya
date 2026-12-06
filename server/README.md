@@ -10,6 +10,9 @@ Python 3.10+ の標準ライブラリだけで動き、追加パッケージは�
   アカウント・メールアドレス・端末固有 ID は扱いません。
 - **店舗情報の修正申請**: 「マップにない店舗」「情報の誤り」「閉店」を、メッセージとは別の経路で受け付けます。
   開発者が確認し、`tools/curated/` 経由で同梱データへ反映します。
+- **管理画面（`/admin`）**: 開発者はブラウザだけでメッセージの返信・終了と申請の処理ができます。
+  CLI と違い、やり取りが LINE のような 2 ペイン（受信箱 + トーク）で見え、申請はカードから
+  ワンクリックで「対応済み / 却下」にできます。SSH は不要です。
 
 ## API
 
@@ -23,13 +26,42 @@ Python 3.10+ の標準ライブラリだけで動き、追加パッケージは�
 
 `new_shop` は座標必須です。1 分あたりの投稿数は IP ごとに制限しています（既定 12 件）。
 
+### 管理画面の API（`/admin/api/*`）
+
+Cookie（`ramen_admin`）で保護しています。`RAMEN_ADMIN_PASSWORD` が未設定なら管理画面は 404 になります。
+
+| メソッド | パス | 内容 |
+| --- | --- | --- |
+| GET | `/admin` | 管理画面（`admin_ui.html`） |
+| POST | `/admin/api/login` | `password` を照合し、12 時間有効の Cookie を発行 |
+| POST | `/admin/api/logout` | Cookie を削除 |
+| GET | `/admin/api/threads` | スレッド一覧（最後の発言・件数・終了状態つき） |
+| GET | `/admin/api/threads/{id}` | やり取りの全文 |
+| POST | `/admin/api/threads/{id}/messages` | 開発者として返信（`body`）。終了済みなら再開する |
+| POST | `/admin/api/threads/{id}` | `closed` で終了 / 再開 |
+| GET | `/admin/api/reports?status=open｜resolved｜rejected｜all` | 修正申請の一覧 |
+| POST | `/admin/api/reports/{id}` | `status` を変更（open / resolved / rejected） |
+| GET | `/admin/api/reports.tsv` | 未対応の新規店舗を同梱データ用 TSV でダウンロード |
+
+### 管理画面のパスワード
+
+パスワードはリポジトリに置かず、サーバーの env ファイルだけに書きます（`600`）。
+
+```bash
+ssh home 'umask 077 && printf "RAMEN_ADMIN_PASSWORD=%s
+" "$(openssl rand -base64 18 | tr -d "/+=")" > ~/.config/ramen-feedback.env'
+```
+
+ユニットは `EnvironmentFile=-%h/.config/ramen-feedback.env` を読むので、書き換えたら
+`systemctl --user restart ramen-feedback-api` します。ログイン試行は IP ごとに 1 分 10 回までです。
+
 ## 配置（自宅サーバー + Cloudflare Tunnel / 現在の運用）
 
 自宅サーバー（`ssh home`）では sudo なしのユーザー systemd で動かしている。
 
 ```bash
 mkdir -p ~/ramen-feedback ~/.local/share/ramen-feedback
-scp server/ramen_feedback_api.py server/admin.py home:~/ramen-feedback/
+scp server/ramen_feedback_api.py server/admin.py server/admin_ui.html home:~/ramen-feedback/
 scp server/ramen-feedback-api.user.service home:~/.config/systemd/user/ramen-feedback-api.service
 ssh home 'systemctl --user daemon-reload && systemctl --user enable --now ramen-feedback-api'
 ```
@@ -56,7 +88,7 @@ ssh home 'systemctl --user enable --now cloudflared-ramen-api'
 
 ```bash
 sudo mkdir -p /opt/ramen-feedback /var/lib/ramen-feedback
-scp ramen_feedback_api.py admin.py oracle:/opt/ramen-feedback/
+scp ramen_feedback_api.py admin.py admin_ui.html oracle:/opt/ramen-feedback/
 sudo cp ramen-feedback-api.service /etc/systemd/system/
 sudo systemctl enable --now ramen-feedback-api
 ```
@@ -84,22 +116,25 @@ HTTPS にする場合はドメインを用意し、`BuildConfig` と `res/xml/ne
 
 DB は `RAMEN_DB`（既定 `/var/lib/ramen-feedback/feedback.db`）。
 
-## 開発者の作業（`admin.py`）
+## 開発者の作業（ブラウザだけで完結）
+
+`https://<ホスト>/admin` を開き、`RAMEN_ADMIN_PASSWORD` でログインします。
+
+- **メッセージ**: 左の一覧に「返信待ち」「終了」の印が出ます。やり取りを選ぶとトークが開き、
+  返信するとアプリ側の吹き出しにそのまま届きます。`Ctrl + Enter` でも送信できます。
+- **修正申請**: 未対応 / すべてを切り替えて確認し、「対応済み」「却下」「未対応に戻す」を押します。
+  「TSV をダウンロード」で、未対応の新規店舗を同梱データ用の TSV として取得できます。
+
+ダウンロードした TSV は `tools/curated/` に置くと、`tools/fetch_osm_ramen.py` が重複を除いて
+同梱データにマージします。
+
+CLI（`admin.py`）はバッチ処理用に残しています。サーバー上で同じ DB を直接読み書きします。
 
 ```bash
-ssh oracle
-cd /opt/ramen-feedback
-python3 admin.py threads                 # スレッド一覧
-python3 admin.py show <thread_id>        # やり取りを表示
+python3 admin.py threads
 python3 admin.py reply <thread_id> "返信内容"
-python3 admin.py close <thread_id>
-python3 admin.py reports                 # 修正申請の一覧
-python3 admin.py resolve <report_id>     # 対応済みにする
-python3 admin.py export --out reports.tsv  # 申請を curated TSV として書き出す
+python3 admin.py export --out reports.tsv
 ```
-
-`export` で書き出した TSV は `tools/curated/` に置くと、`tools/fetch_osm_ramen.py` が
-重複を除いて同梱データにマージします。
 
 ## テスト
 

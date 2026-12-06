@@ -235,6 +235,9 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `AppScreen.kt` — 画面の種類と遷移アニメーション（`ScreenTransitionHost`）
 - `Favorites.kt` / `FavoritesPage.kt` / `ShopChains.kt` — お気に入り（保存・一覧・チェーン判定）
 - `FeedbackApi.kt` / `FeedbackStore.kt` / `FeedbackPage.kt` / `ShopReportPage.kt` — 開発者へのメッセージと店舗情報の修正申請
+  - `FeedbackPage` はメッセンジャー UI。受信箱（プレビュー・未読ドット・返信待ち表示）→ トーク（日付区切り・左右の吹き出し・下端の入力欄）→ 新規作成を 1 画面で切り替える
+  - 一覧のプレビューは開いたときに各スレッドを並列取得してメモリに持つ（`lastReadCount` と比較して未読を出す）
+  - 送信欄がキーボードに隠れないよう `Scaffold` に `imePadding()`、`MainActivity` に `windowSoftInputMode="adjustResize"`
 - `WidgetProviders.kt` — 3 種類のホーム画面ウィジェット（標準 / コンパクト / ミニマル）と共通更新処理 `WidgetUpdater`
 - `UpdateChecker.kt` / `UpdateFlow.kt` / `UpdateCheckWorker.kt` — アプリ内アップデートと定期通知
 - `NotificationUtils.kt` / `DistanceTrackerService.kt` — 接近通知・距離トラッカー
@@ -259,7 +262,12 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
     - `cert.pem` はアカウント単位の認可情報。取り扱いに注意（自宅鯖の `~/.cloudflared/` は 700/600）
     - Oracle Cloud にも同じ API を一時配置した（systemd `ramen-feedback-api` + Apache `/ramen-api/`）。自宅鯖へ移行済みのため停止してよい
   - アプリ側の送信先は `app/build.gradle.kts` の `FEEDBACK_BASE_URL`（`https://ramen-api.haya.win`。TLS なので平文許可は不要）
-  - 開発者の返信は `python3 admin.py reply <thread_id> "本文"`。店舗の申請は `admin.py export` で curated TSV に落としてデータへ反映する
+  - **管理画面**: `https://ramen-api.haya.win/admin`（`server/admin_ui.html`）。ブラウザだけで返信・終了・申請の処理ができる
+    - 認証は `RAMEN_ADMIN_PASSWORD` を鍵にした HMAC Cookie（12 時間）。未設定なら `/admin` は 404
+    - パスワードはリポジトリに置かない。自宅鯖の `~/.config/ramen-feedback.env`（600）にあり、ユニットが `EnvironmentFile=-%h/.config/ramen-feedback.env` で読む
+    - ローカルの控えは `C:\Users\user\.yamaokaya\ramen-admin-password.txt`
+    - 申請は「対応済み / 却下 / 未対応に戻す」と「TSV をダウンロード」（`/admin/api/reports.tsv`）
+  - CLI の `admin.py` はバッチ処理用に残している（同じ DB を直接読む）
   - 詳細は `server/README.md`
 
 ### データ・スクリプト
