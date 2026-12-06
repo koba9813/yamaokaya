@@ -187,7 +187,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun applyNearestShops(current: Coordinates) {
-        val nearestShops = ShopFinder.findNearestShops(current, 5)
+        val nearestShops = ShopFinder.findNearestShops(current, NEARBY_SHOP_LIMIT)
         _nearestShops.value = nearestShops
         _nearestShop.value = nearestShops.firstOrNull()
         refreshFavorites(current)
@@ -347,6 +347,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        /** ホーム画面の「近い店舗」に出す件数。 */
+        internal const val NEARBY_SHOP_LIMIT = 15
+
         private const val PREFS_NOTIFICATION = "notification_state"
         private const val KEY_LAST_KOKO_SHOP = "last_koko_shop"
         private const val KEY_LAST_KOKO_TIME = "last_koko_time"

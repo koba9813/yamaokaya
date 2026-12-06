@@ -24,6 +24,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -355,15 +358,22 @@ private fun MainScreenBody(
                                     .padding(start = 64.dp, end = 64.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                TitleText(
-                                    prefix = "Ramen is",
-                                    suffix = suffixText,
-                                    baseStyle = MaterialTheme.typography.headlineSmall,
-                                    emphasizedStyle = MaterialTheme.typography.displayLarge,
-                                    baseColor = MaterialTheme.colorScheme.onSurface,
-                                    emphasizedColor = MaterialTheme.colorScheme.primary,
-                                    emphasize = emphasizeSuffix
-                                )
+                                // スプラッシュのタイトルが上に移動し終わるまでは出さない
+                                // （移動中の大きな文字と重なって二重に見えるのを防ぐ）
+                                AnimatedVisibility(
+                                    visible = titleMoved,
+                                    enter = fadeIn(animationSpec = tween(300))
+                                ) {
+                                    TitleText(
+                                        prefix = "Ramen is",
+                                        suffix = suffixText,
+                                        baseStyle = MaterialTheme.typography.headlineSmall,
+                                        emphasizedStyle = MaterialTheme.typography.displayLarge,
+                                        baseColor = MaterialTheme.colorScheme.onSurface,
+                                        emphasizedColor = MaterialTheme.colorScheme.primary,
+                                        emphasize = emphasizeSuffix
+                                    )
+                                }
                             }
 
                             Column(
@@ -563,7 +573,7 @@ private fun MainScreenBody(
                 LaunchedEffect(splashFinished) {
                     if (splashFinished && !titleMoved) {
                         offsetY.animateTo(targetOffsetY, tween(900))
-                        textAlpha.animateTo(0f, tween(500))
+                        textAlpha.animateTo(0f, tween(280))
                         titleMoved = true
                     }
                 }
@@ -961,6 +971,12 @@ private fun TitleText(
 }
 
 /** 現在地から近い店舗を横スクロールで表示するリスト。 */
+/**
+ * 現在地から近い順の店舗リスト（最大 [ShopFinder] が返す件数）。
+ *
+ * 縦にスクロールするリストにして、件数が増えても店名が読めるようにしている。
+ * 高さは抑えてあるので、開いたままでも方角の画像は隠れない。
+ */
 @Composable
 private fun NearbyShopsList(
     shops: List<ShopInfo>,
@@ -970,89 +986,109 @@ private fun NearbyShopsList(
     onShopReport: (ShopInfo) -> Unit,
     onShopFavorite: (ShopInfo) -> Unit
 ) {
-    Column(
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        Text(
-            text = "近い店舗",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            shops.forEachIndexed { index, shop ->
-                ElevatedCard(
-                    onClick = { onShopClick(shop) },
-                    modifier = Modifier.width(180.dp),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = if (shop.name == selectedName) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        }
-                    )
+        LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "近い店舗",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "近い順に ${shops.size} 件",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            itemsIndexed(
+                items = shops,
+                key = { _, shop -> "${shop.name}@${shop.coordinates.lat},${shop.coordinates.lon}" }
+            ) { index, shop ->
+                val selected = shop.name == selectedName
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onShopClick(shop) }
+                        .background(
+                            if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${index + 1}. ${shop.name}",
+                            text = shop.name,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            // カードの高さを揃えるため、常に 2 行分の領域を確保する
-                            minLines = 2,
-                            maxLines = 2,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}",
+                            text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category} ・ ${bearingLabel(shop.bearingDegrees).removeSuffix("方向")}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            IconButton(
-                                onClick = { onShopFavorite(shop) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.StarBorder,
-                                    contentDescription = "${shop.name} をお気に入りに登録",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onOpenMap(shop) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.LocationOn,
-                                    contentDescription = "${shop.name} を地図アプリで開く",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onShopReport(shop) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Edit,
-                                    contentDescription = "${shop.name} の情報を修正申請",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                    }
+                    IconButton(
+                        onClick = { onShopFavorite(shop) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.StarBorder,
+                            contentDescription = "${shop.name} をお気に入りに登録",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { onOpenMap(shop) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.LocationOn,
+                            contentDescription = "${shop.name} を地図アプリで開く",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { onShopReport(shop) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = "${shop.name} の情報を修正申請",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }

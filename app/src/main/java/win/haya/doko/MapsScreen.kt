@@ -950,8 +950,8 @@ private fun configureOsmdroid(context: android.content.Context) {
     }
 }
 
-/** 方角を 8 方位の日本語にする。 */
-private fun bearingLabel(degrees: Double): String {
+/** 方角を 8 方位の日本語にする（Maps の店舗カードとホームの近い店舗リストで共用）。 */
+internal fun bearingLabel(degrees: Double): String {
     val directions = listOf("北", "北東", "東", "南東", "南", "南西", "西", "北西")
     val index = ((((degrees % 360) + 360) % 360) / 45.0).toInt() % 8
     return "${directions[index]}方向"
