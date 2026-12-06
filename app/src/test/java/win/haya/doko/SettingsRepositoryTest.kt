@@ -64,7 +64,7 @@ class SettingsRepositoryTest {
                 proximityNotificationEnabled = false,
                 trackerNotificationEnabled = false,
                 locationUpdateIntervalSeconds = 60,
-                themeMode = ThemeMode.RED,
+                themeMode = ThemeMode.LIGHT,
                 fontMode = FontMode.SMART_FONT_UI
             )
         )
@@ -73,7 +73,7 @@ class SettingsRepositoryTest {
         assertEquals(false, restored.proximityNotificationEnabled)
         assertEquals(false, restored.trackerNotificationEnabled)
         assertEquals(60, restored.locationUpdateIntervalSeconds)
-        assertEquals(ThemeMode.RED, restored.themeMode)
+        assertEquals(ThemeMode.LIGHT, restored.themeMode)
         assertEquals(FontMode.SMART_FONT_UI, restored.fontMode)
     }
 
@@ -169,12 +169,13 @@ class SettingsRepositoryTest {
         }
         assertEquals(ThemeMode.DARK, ThemeMode.fromStorageKey(null))
         assertEquals(ThemeMode.DARK, ThemeMode.fromStorageKey(""))
+        // 廃止した旧「レッド」テーマの保存値はダークとして扱う
+        assertEquals(ThemeMode.DARK, ThemeMode.fromStorageKey("yamaokaya"))
     }
 
     @Test
     fun themeMode_isDarkOnlyForLightTheme() {
         assertTrue(ThemeMode.DARK.isDark)
-        assertTrue(ThemeMode.RED.isDark)
         assertFalse(ThemeMode.LIGHT.isDark)
     }
 }

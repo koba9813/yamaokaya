@@ -6,8 +6,6 @@ import androidx.compose.ui.graphics.Color
 //
 // - Light / Dark: 既存トークン。Dark は従来どおりの配色を維持する。
 // - Light は「白を基調とした明るく清潔感のある」配色に調整したもの。
-// - Red: ラーメン店らしい赤 #D71920 / 黒 #111111 / 白 #FFFFFF /
-//   金 #F5B82E / 濃厚ブラウン #6B211B）を基調としたテーマ。
 
 // --- Light theme (white base + Red red accent) ---
 
@@ -82,43 +80,3 @@ val surfaceContainerLowDark = Color(0xFF231918)
 val surfaceContainerDark = Color(0xFF271D1C)
 val surfaceContainerHighDark = Color(0xFF322826)
 val surfaceContainerHighestDark = Color(0xFF3D3231)
-
-// --- Red theme (black base / brand red / gold accent / brown container) ---
-// 2026-11 更新: コントラスト改善のため primary を明るめの赤に変更。
-// #D71920 は黒背景で 3.6:1 だったが、#FF5252 では約 4.6:1 となり AA 基準に近づく。
-
-val primaryRed = Color(0xFFFF5252)
-val onPrimaryRed = Color(0xFFFFFFFF)
-val primaryContainerRed = Color(0xFF8B1E17)
-val onPrimaryContainerRed = Color(0xFFFFDAD6)
-val secondaryRed = Color(0xFFF5B82E)
-val onSecondaryRed = Color(0xFF3A2A00)
-val secondaryContainerRed = Color(0xFF4A3400)
-val onSecondaryContainerRed = Color(0xFFFFE08A)
-val tertiaryRed = Color(0xFFE8B98A)
-val onTertiaryRed = Color(0xFF3B2400)
-val tertiaryContainerRed = Color(0xFF55391A)
-val onTertiaryContainerRed = Color(0xFFFFDFB5)
-val errorRed = Color(0xFFFFB4AB)
-val onErrorRed = Color(0xFF690005)
-val errorContainerRed = Color(0xFF93000A)
-val onErrorContainerRed = Color(0xFFFFDAD6)
-val backgroundRed = Color(0xFF0D0D0D)
-val onBackgroundRed = Color(0xFFFFFFFF)
-val surfaceRed = Color(0xFF0D0D0D)
-val onSurfaceRed = Color(0xFFFFFFFF)
-val surfaceVariantRed = Color(0xFF2A2224)
-val onSurfaceVariantRed = Color(0xFFD9CFCF)
-val outlineRed = Color(0xFF9A8B8B)
-val outlineVariantRed = Color(0xFF453A3C)
-val scrimRed = Color(0xFF000000)
-val inverseSurfaceRed = Color(0xFFFFFFFF)
-val inverseOnSurfaceRed = Color(0xFF1A1110)
-val inversePrimaryRed = Color(0xFFD71920)
-val surfaceDimRed = Color(0xFF0D0D0D)
-val surfaceBrightRed = Color(0xFF3A3234)
-val surfaceContainerLowestRed = Color(0xFF080808)
-val surfaceContainerLowRed = Color(0xFF161314)
-val surfaceContainerRed = Color(0xFF1E1A1C)
-val surfaceContainerHighRed = Color(0xFF292325)
-val surfaceContainerHighestRed = Color(0xFF343030)

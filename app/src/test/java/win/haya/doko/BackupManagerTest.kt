@@ -59,7 +59,7 @@ class BackupManagerTest {
             trackerNotificationEnabled = false,
             locationUpdateIntervalSeconds = 30,
             proximityNotificationRadiusMeters = 500,
-            themeMode = ThemeMode.RED,
+            themeMode = ThemeMode.LIGHT,
             fontMode = FontMode.ZEN_MARU
         )
 
@@ -179,7 +179,8 @@ class BackupManagerTest {
 
         val imported = runBlocking { BackupManager.import(context, uri) }.importedSettings
 
-        assertEquals(ThemeMode.RED, imported?.themeMode)
+        // 廃止した「レッド」（theme = "yamaokaya"）はダークに戻す
+        assertEquals(ThemeMode.DARK, imported?.themeMode)
         assertEquals(false, imported?.trackerNotificationEnabled)
     }
 

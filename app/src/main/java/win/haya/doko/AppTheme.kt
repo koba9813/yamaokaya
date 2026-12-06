@@ -142,44 +142,6 @@ internal val darkColorScheme = darkColorScheme(
     surfaceContainerHighest = surfaceContainerHighestDark
 )
 
-private val redColorScheme = darkColorScheme(
-    primary = primaryRed,
-    onPrimary = onPrimaryRed,
-    primaryContainer = primaryContainerRed,
-    onPrimaryContainer = onPrimaryContainerRed,
-    secondary = secondaryRed,
-    onSecondary = onSecondaryRed,
-    secondaryContainer = secondaryContainerRed,
-    onSecondaryContainer = onSecondaryContainerRed,
-    tertiary = tertiaryRed,
-    onTertiary = onTertiaryRed,
-    tertiaryContainer = tertiaryContainerRed,
-    onTertiaryContainer = onTertiaryContainerRed,
-    error = errorRed,
-    onError = onErrorRed,
-    errorContainer = errorContainerRed,
-    onErrorContainer = onErrorContainerRed,
-    background = backgroundRed,
-    onBackground = onBackgroundRed,
-    surface = surfaceRed,
-    onSurface = onSurfaceRed,
-    surfaceVariant = surfaceVariantRed,
-    onSurfaceVariant = onSurfaceVariantRed,
-    outline = outlineRed,
-    outlineVariant = outlineVariantRed,
-    scrim = scrimRed,
-    inverseSurface = inverseSurfaceRed,
-    inverseOnSurface = inverseOnSurfaceRed,
-    inversePrimary = inversePrimaryRed,
-    surfaceDim = surfaceDimRed,
-    surfaceBright = surfaceBrightRed,
-    surfaceContainerLowest = surfaceContainerLowestRed,
-    surfaceContainerLow = surfaceContainerLowRed,
-    surfaceContainer = surfaceContainerRed,
-    surfaceContainerHigh = surfaceContainerHighRed,
-    surfaceContainerHighest = surfaceContainerHighestRed
-)
-
 /**
  * テーマごとの配色。設定画面のテーマ選択プレビューからも参照するため、
  * 配色の定義はすべてここに集約する。
@@ -194,7 +156,6 @@ internal fun colorSchemeFor(themeMode: ThemeMode): ColorScheme {
             darkColorScheme
         }
         ThemeMode.LIGHT -> lightColorScheme
-        ThemeMode.RED -> redColorScheme
     }
 }
 
