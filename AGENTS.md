@@ -16,7 +16,7 @@
 - 店舗データは静的な手書きリスト（旧 `YamaokayaFinder.kt`、199 店舗）から、OSM 抽出データ（`ShopFinder` + `assets/ramen_shops.tsv`）へ置き換え
 - スタンプラリー / 写真ギャラリー / アプリ内カメラ / Instagram 共有 / 山岡家公式アプリ導線は削除（「探す・方角・距離」に集中）
 - バックアップは設定（テーマ・フォント・通知）のみに簡素化
-- テーマ `ThemeMode.YAMAOKAYA` は `ThemeMode.RED` に改名。保存キーは `"yamaokaya"` のまま（既存ユーザーの選択を失わないため）
+- 旧 `ThemeMode.RED` は廃止（ダーク / ライトの 2 つ）。保存キー `"yamaokaya"` は `fromStorageKey` でダークにフォールバックする
 - 旧「山岡家」の手書き店舗リストは `tools/curated/yamaokaya.tsv` として残し、OSM データに重複排除してマージ
 
 ## 技術スタック
@@ -57,13 +57,11 @@
 
 ## 実装済み: テーマ切り替え
 
-- `ThemeMode`（ダーク / ライト / レッド）を設定画面から切り替え、`SharedPreferences`（`app_settings` / `theme_mode`）に保存し起動時に復元
+- `ThemeMode`（ダーク / ライト）を設定画面から切り替え、`SharedPreferences`（`app_settings` / `theme_mode`）に保存し起動時に復元
 - ダーク = 既定。端末の壁紙由来カラー（Android 12+ の dynamic color）を使う
 - ライト = 白を基調とした配色（`primary` は `#D71920`）
-- レッド = 赤 `#D71920` / 黒 `#111111` / 白 / 金 `#F5B82E` / ブラウン `#6B211B`（旧「山岡家」テーマ）
 - 配色は `Color.kt` のトークン → `AppTheme.kt` のカラースキームに集約（`colorSchemeFor(themeMode)`）
 - ステータスバー / ナビゲーションバーのアイコン色もテーマに追従（`WindowCompat`）
-- 既知の制約: レッドテーマの赤い見出しは黒背景でコントラスト 3.6:1（太字見出しとしては可読だが AA 通常テキスト基準は満たさない）
 
 ## 実装済み: フォント切り替え
 
@@ -76,7 +74,7 @@
 
 - 上部のタイトルは `Ramen is` + 状態（`Doko?` / 距離 / `Koko`）。スプラッシュ後にアニメーションで移動する
 - 店舗から 50m 以内（`KOKO_RADIUS_METERS`）で「Koko」表示と「ここだ！」カードに切り替わる
-- 近い店舗を最大 5 件、横スクロールで表示（タップで geo: URI を開く）
+- 近い店舗を最大 15 件（`MainViewModel.NEARBY_SHOP_LIMIT`）、縦スクロールのリストで表示（タップで距離・方角を切り替え、各行から地図 / お気に入り / 修正申請）
 - 画面中央のラーメン画像は方位センサーに追従して回転し、タップで別の写真に切り替わる
 - ルート表示は `geo:0,0?q=lat,lon(label)`。地図アプリが無ければ Google Maps の URL をブラウザで開く
 
@@ -156,7 +154,7 @@
 GitHub Releases から最新 APK を自動確認し、アプリ内でダウンロード・インストールする機能があります。
 
 - 自動チェック: `MainScreen` 起動時（スプラッシュ後 1.2 秒）。起動時の自動チェックは 6 時間間隔に間引き
-- 手動チェック: 設定画面「アップデート」セクションから確認可能
+- 手動チェック: 設定 →「バージョンと更新」→「確認」から実行可能
 - 新しいバージョンがある場合、ダイアログでリリースノートを表示し、「ダウンロードしてインストール」で APK を取得・インストール
 - APK ダウンロードに HTTP ステータスとサイズの検証を追加
 - 関連ファイル: `UpdateChecker.kt` / `UpdateFlow.kt` / `MainScreen.kt` / `SettingsPage.kt`
@@ -256,7 +254,10 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `ShopFinder.kt` — 同梱 TSV の読み込みと最寄り店舗計算
 - `AppTheme.kt` — `ThemeMode` ごとのカラースキーム、`FontMode` ごとのタイポグラフィ、`RamenTheme`
 - `FontMode.kt` / `ThemeMode.kt` / `Color.kt` — フォント・テーマ定義とカラートークン
-- `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面（表示 / 通知と位置情報 / データの引き継ぎ / アプリ / サポート の 5 セクション）と `AppSettings` の永続化
+- `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面と `AppSettings` の永続化
+  - ホーム（先頭に「開発者にメッセージ」「店舗情報の修正申請」のクイック操作 → 表示 / 通知と位置情報 / データ / アプリ）から
+    表示・通知と位置情報・バックアップ・アプリについて の 4 ページへ 1 階層だけ潜る（`SettingsRoute` + `AnimatedContent`）
+  - 行は `SettingsRow`（アイコン + 見出し + 補足 + 現在値 + 矢印）と `SettingsGroup` に統一。`SectionTitle` は `BackupSection` と共用
 - `BackupManager.kt` / `BackupSection.kt` — 設定のバックアップ書き出し・読み込み
 - `AppScreen.kt` — 画面の種類と遷移アニメーション（`ScreenTransitionHost`）
 - `Favorites.kt` / `FavoritesPage.kt` / `ShopChains.kt` — お気に入り（保存・一覧・チェーン判定）
@@ -355,7 +356,6 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - [ ] fdroiddata へのマージリクエスト作成（`docs/fdroid.md` の手順、GitLab アカウントが必要）
 - [ ] ウィジェット 3 種類の実機確認（配置・サイズ変化・更新）
 - [ ] 「このバージョンをスキップ」機能の追加
-- [ ] レッドテーマの見出し赤色のコントラスト改善
 - [x] Maps ページ（OpenStreetMap タイル + 店舗ピン、パン・ズーム自由）
 - [x] ピンのタップで店舗カードが出ることの実機確認（moto g66j 5G で確認）
 - [ ] 店舗データのフィールド拡張（都道府県・営業時間など）と絞り込み UI
