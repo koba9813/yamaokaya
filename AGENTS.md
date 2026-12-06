@@ -104,14 +104,18 @@
 ## 実装済み: Maps ページ
 
 - メイン画面右上の地図アイコンから `MapsScreen` を開く（中央のラーメン画像＝矢印は従来どおり）
-- **UI 構成（全面刷新済み）**: 地図を全面に置き、その上に
-  - 上部: 検索ピル（タップで店名検索に展開、`ShopFinder.searchByName` の結果から選ぶとその店舗へジャンプ）＋ 絞り込みボタン（有効時は色が変わる）
-  - 絞り込みは `ModalBottomSheet`（カテゴリのチップ＋「お気に入りだけ表示」スイッチ）。常時チップ行を出さない
-  - 中央右: 拡大 / 縮小を 1 つの角丸サーフェスにまとめた縦並び
-  - 左下: 表示件数・適用中の絞り込み・出典（`© OpenStreetMap contributors`）。ローディング中はインジケータ
-  - 右下: 現在地へ（上部アプリバーのアイコンで現在地追従をオン/オフ）
+- **UI 構成**: アプリバーや Scaffold を置かず、地図を全面（`systemBarsPadding` の内側）に敷いて操作系を浮かせる
+  - 上段: 丸い戻るボタン＋検索ピル（タップで店名検索に展開し、自動でキーボードを出す。`ShopFinder.searchByName` の結果から選ぶとその店舗へジャンプ）
+  - 2 段目: カテゴリのチップ（「すべて」＋ `ShopFinder.getCategories()` ＋「お気に入り」）。1 タップで絞り込み、同じチップをもう一度押すと解除。ボトムシートは廃止
+  - 右下: 拡大 / 縮小を 1 つの角丸サーフェスにまとめ、その下に丸い現在地ボタン（追従オン/オフ）
+  - 左下: 表示件数・適用中の絞り込み・出典（`© OpenStreetMap contributors`）を 1 枚のカードにまとめる。ローディング中はインジケータ
   - 下部: 選択店舗のカード（店名・カテゴリ・距離・方角、地図アプリ / お気に入り / 地図の中心へ / 情報の誤りを申請、閉じる）
-  - 範囲内に 0 件のときは案内カード（縮小 or 絞り込み変更）
+  - 店舗カードの実測高さ（`onSizeChanged`）を右下・左下の bottom padding に反映し、カードに隠れないようにする
+  - 範囲内に 0 件のときは案内カード（縮小 or 絞り込み解除）
+  - 地図の何も無い所をタップすると店舗カードを閉じる（`MapEventsOverlay` を overlay の先頭に置く）
+- ピンは 18×24dp（`ic_map_pin.xml` / お気に入りは金の星つき `ic_map_pin_favorite.xml`）。**1 本ずつ `mutate()` した Drawable を渡す**（同じ Drawable を共有すると当たり判定の矩形が上書きされてタップできなくなる）
+- 現在地は青い点（`ic_map_current_location.xml`）、選択中の店舗は赤いリング（`ic_map_shop_ring.xml`）を Marker で重ねる。osmdroid の `Polygon` は `mOutline` が未初期化のまま `setPoints` すると NPE になるため使わない
+- **osmdroid の注意点**: `MapView.onDetach()` を自前で呼ぶと内部の `MapViewRepository` が破棄され、その後の `Marker(mapView)` が NPE になる。`setDestroyMode(false)` を設定したうえで、`DisposableEffect` の破棄時は `onPause()` だけ呼ぶ
 - お気に入りの店舗は星つきのピン（`res/drawable/ic_map_pin_favorite.xml`）。判定は `FavoriteLookup`（チェーン名と単店キーの集合）で行い、ピン描画のたびに設定を読み直さない
 - osmdroid 6.1.20 で OpenStreetMap のラスタータイル（`TileSourceFactory.MAPNIK`）を表示。自由にパン・ズームできる
 - 表示範囲（`MapView.boundingBox`）に入る店舗だけにピンを立てる。`ShopFinder.findShopsInBounds` が緯度で二分探索して経度で絞り、密集時は範囲中心に近い順に最大 250 件
@@ -315,7 +319,7 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - [ ] 「このバージョンをスキップ」機能の追加
 - [ ] レッドテーマの見出し赤色のコントラスト改善
 - [x] Maps ページ（OpenStreetMap タイル + 店舗ピン、パン・ズーム自由）
-- [ ] ピンのタップで店舗カードが出ることの実機確認（USB 切断で未確認）
+- [x] ピンのタップで店舗カードが出ることの実機確認（moto g66j 5G で確認）
 - [ ] 店舗データのフィールド拡張（都道府県・営業時間など）と絞り込み UI
 - [ ] バックアップ機能の実機動作確認（設定の書き出し・読み込み・共有）
 
