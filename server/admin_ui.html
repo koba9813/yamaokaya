@@ -21,6 +21,7 @@
     --radius: 14px;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { height: 100%; }
   body {
     margin: 0;
@@ -134,7 +135,10 @@
   .thread-main { min-width: 0; flex: 1; }
   .thread-title { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
   .thread-preview { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .thread-meta { text-align: right; color: var(--muted); font-size: 11px; }
+  .thread-meta {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    color: var(--muted); font-size: 11px;
+  }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
   .tag {
     font-size: 10px; padding: 1px 7px; border-radius: 999px;
@@ -470,8 +474,6 @@
       if (waiting) {
         const dot = document.createElement("div");
         dot.className = "dot";
-        dot.style.marginTop = "6px";
-        dot.style.marginLeft = "auto";
         meta.appendChild(dot);
       }
 
