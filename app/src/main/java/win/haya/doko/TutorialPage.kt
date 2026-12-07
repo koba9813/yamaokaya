@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.SettingsApplications
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
@@ -85,7 +86,7 @@ private enum class TutorialStep {
     /** まとめ。 */
     DONE,
 
-    /** 最後のページ。表示中の店舗でお気に入りを試す。 */
+    /** 最後のページ。近くの店舗でお気に入りを試す。 */
     FAVORITE
 }
 
@@ -95,14 +96,15 @@ private enum class TutorialStep {
  * 初回起動（スプラッシュのあと 1 度だけ）と、設定 >「チュートリアル」から開く。
  * 1 ページ 1 テーマで進み、許可できたら自動で次のページへ移る。
  *
- * [shop] はホーム画面に出ている店舗で、最後のページのお気に入り登録に使う。
+ * [shops] は現在地から近い順の店舗（最大 [MainViewModel.NEARBY_SHOP_LIMIT] 件）で、
+ * 最後のページのお気に入り登録に使う。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TutorialPage(
     onClose: () -> Unit,
-    shop: ShopInfo? = null,
-    isFavorite: Boolean = false,
+    shops: List<ShopInfo> = emptyList(),
+    favorites: FavoriteLookup = FavoriteLookup.EMPTY,
     onFavoriteRequest: (ShopInfo) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -161,9 +163,6 @@ internal fun TutorialPage(
 
     // 1 つのことが終わったら次へ進む（許可できたページは自動で送る）。
     // すでに送ったページには戻ってきたときも送らない。
-    // 最後のページでお気に入りを登録したか（すでに登録済みだった場合と文言を分ける）
-    var favoriteRegistered by remember { mutableStateOf(false) }
-
     val autoAdvancedFrom = remember { mutableStateOf(emptySet<TutorialStep>()) }
     LaunchedEffect(
         pagerState.currentPage,
@@ -279,9 +278,9 @@ internal fun TutorialPage(
                         )
 
                         TutorialStep.FAVORITE -> FavoriteStep(
-                            shop = shop,
-                            isFavorite = isFavorite,
-                            registeredHere = favoriteRegistered
+                            shops = shops,
+                            favorites = favorites,
+                            onFavoriteRequest = onFavoriteRequest
                         )
                     }
                 }
@@ -365,16 +364,11 @@ internal fun TutorialPage(
                             }
                         }
 
-                        TutorialStep.FAVORITE -> FavoriteActions(
-                            shop = shop,
-                            isFavorite = isFavorite,
-                            onFavoriteRequest = {
-                                favoriteRegistered = true
-                                onFavoriteRequest(it)
-                            },
-                            onClose = onClose,
-                            modifier = Modifier.weight(1f)
-                        )
+                        TutorialStep.FAVORITE -> {
+                            Button(onClick = onClose, modifier = Modifier.weight(1f).height(52.dp)) {
+                                Text("はじめる")
+                            }
+                        }
                     }
                 }
             }
@@ -579,30 +573,37 @@ private fun DoneStep(
     )
 }
 
-/** 最後のページ: 表示中の店舗でお気に入りを試す。 */
+/**
+ * 最後のページ: 近くの店舗（最大 [MainViewModel.NEARBY_SHOP_LIMIT] 件）からお気に入りを試す。
+ * ☆ は押すたびに登録と解除を切り替える（ホーム画面の ☆ と同じ動き）。
+ */
 @Composable
-private fun FavoriteStep(shop: ShopInfo?, isFavorite: Boolean, registeredHere: Boolean) {
+private fun FavoriteStep(
+    shops: List<ShopInfo>,
+    favorites: FavoriteLookup,
+    onFavoriteRequest: (ShopInfo) -> Unit
+) {
     Text(
         text = "試しにお気に入りの店舗を登録してみよう！",
         style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.Bold
     )
     Text(
-        text = "お気に入りは、ホーム画面の店名の右にある ☆ からいつでも登録・解除できます。" +
+        text = "近くの店舗を近い順に並べています。☆ を押すとお気に入りに登録、もう一度押すと解除できます。" +
             "チェーン店は系列店をまとめて登録できます。",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
     Spacer(modifier = Modifier.height(16.dp))
-    if (shop == null) {
+    if (shops.isEmpty()) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "いまはまだ最寄りの店舗が決まっていません。ホーム画面に戻って店舗が出たら、" +
+                text = "いまはまだ近くの店舗を読み込んでいません。ホーム画面に戻って店舗が出たら、" +
                     "設定 >「チュートリアル」からこの画面を開き直せます。",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(16.dp)
@@ -612,128 +613,51 @@ private fun FavoriteStep(shop: ShopInfo?, isFavorite: Boolean, registeredHere: B
     }
 
     ElevatedCard(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    modifier = Modifier.padding(11.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            shops.forEach { shop ->
+                val isFavorite = favorites.contains(shop.name, shop.coordinates)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
+                    ) {
+                        Text(
+                            text = shop.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${shop.category} ・ ${formatDistanceText(shop.distanceMeters)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onFavoriteRequest(shop) }) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            contentDescription = if (isFavorite) "お気に入りから外す" else "お気に入りに登録",
+                            tint = if (isFavorite) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = shop.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = shop.category,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            FavoritePill(isFavorite = isFavorite)
         }
     }
 
     Spacer(modifier = Modifier.height(12.dp))
-    AnimatedVisibility(visible = isFavorite) {
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (registeredHere) {
-                        "お気に入りに登録できました。ホーム画面の表示も切り替わります。"
-                    } else {
-                        "この店舗はすでにお気に入りに入っています。☆ をもう一度押すと解除できます。"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-        }
-    }
-}
-
-/** 最後のページの下部ボタン。未登録なら「お気に入りに登録 / あとで」、登録済みなら「はじめる」。 */
-@Composable
-private fun FavoriteActions(
-    shop: ShopInfo?,
-    isFavorite: Boolean,
-    onFavoriteRequest: (ShopInfo) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    if (shop == null || isFavorite) {
-        Button(onClick = onClose, modifier = modifier.height(52.dp)) {
-            Text("はじめる")
-        }
-        return
-    }
-
-    Column(modifier = modifier) {
-        Button(
-            onClick = { onFavoriteRequest(shop) },
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) {
-            Text("お気に入りに登録")
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            TextButton(onClick = onClose) {
-                Text("あとで")
-            }
-        }
-    }
-}
-
-/** 「登録済み / 未登録」の小さなバッジ。 */
-@Composable
-private fun FavoritePill(isFavorite: Boolean) {
-    Surface(
-        shape = CircleShape,
-        color = if (isFavorite) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        }
-    ) {
-        Text(
-            text = if (isFavorite) "登録済み" else "未登録",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isFavorite) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-    }
+    Text(
+        text = "お気に入りにすると、ホーム画面の表示も切り替わります。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable

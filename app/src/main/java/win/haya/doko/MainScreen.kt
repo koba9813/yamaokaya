@@ -197,18 +197,13 @@ internal fun MainScreen(
                     onClose = { screen = AppScreen.Main }
                 )
 
-                AppScreen.Tutorial -> {
-                    // 最後のページで、いま表示している店舗をお気に入りに登録できるようにする
-                    val tutorialShop = viewModel.displayShop.value
-                    TutorialPage(
-                        onClose = { screen = AppScreen.Main },
-                        shop = tutorialShop,
-                        isFavorite = tutorialShop?.let { shop ->
-                            viewModel.favoriteLookup.value.contains(shop.name, shop.coordinates)
-                        } == true,
-                        onFavoriteRequest = requestFavorite
-                    )
-                }
+                AppScreen.Tutorial -> TutorialPage(
+                    onClose = { screen = AppScreen.Main },
+                    // 最後のページで、近くの店舗（最大 15 件）をお気に入りに登録できるようにする
+                    shops = viewModel.nearestShops.value,
+                    favorites = viewModel.favoriteLookup.value,
+                    onFavoriteRequest = requestFavorite
+                )
             }
         }
     }

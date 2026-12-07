@@ -118,11 +118,10 @@
     戻ってきたときは送り直さない（`scope.launch` で動かして `LaunchedEffect` の再起動に中断されないようにする）
   - それぞれのページに「なぜ必要か」を書き、まとめページで許可状況を一覧する。
     まとめページには「不具合や機能の要望などはメッセージから」の案内も置く
-  - **最後のページは「試しにお気に入りの店舗を登録してみよう！」**。ホームに出ている店舗
-    （`viewModel.displayShop`）をカードで見せ、その場で登録できる。登録済みなら「登録済み」と出して
-    「はじめる」だけにする。登録したかどうかは `favoriteRegistered` で覚え、すでに登録済みだった場合は
-    文言を変える（「すでにお気に入りに入っています」）
-  - 呼び出し側（`MainScreen`）が `shop` / `isFavorite`（`viewModel.favoriteLookup`）/ `onFavoriteRequest` を渡す。
+  - **最後のページは「試しにお気に入りの店舗を登録してみよう！」**。近くの店舗を近い順に最大 15 件
+    （`viewModel.nearestShops` = `MainViewModel.NEARBY_SHOP_LIMIT`）並べ、行ごとの ☆ で登録・解除できる。
+    ☆ の見た目と文言は `FavoriteLookup.contains` で決める。チェーン店は系列店ダイアログを挟む
+  - 呼び出し側（`MainScreen`）が `shops` / `favorites`（`viewModel.favoriteLookup`）/ `onFavoriteRequest` を渡す。
     チェーン店の系列店ダイアログは `MainScreen` 側の `favoritePrompt` が上に出る
 - 権限の状態は `ON_RESUME` のたびに取り直す（設定画面から戻ったときに追従させる）
 - 不明なアプリのインストールは `BuildConfig.SELF_UPDATE_ENABLED`（GitHub 版）のときだけ出す。
