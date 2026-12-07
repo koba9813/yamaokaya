@@ -303,6 +303,8 @@ internal fun MapsScreen(
                     setDestroyMode(false)
                     setTileSource(TileSourceFactory.MAPNIK)
                     setMultiTouchControls(true)
+                    // osmdroid 標準の拡大・縮小ボタンは、右下に自前で置いたボタンと重複するため消す
+                    setBuiltInZoomControls(false)
                     setUseDataConnection(true)
                     // 何も無い所をタップしたら店舗カードを閉じる（ピンのタップはピンが受け取る）
                     // 長押しした場所は、その場で店舗を追加できるようにする
@@ -362,12 +364,16 @@ internal fun MapsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
+                    onClick = onClose,
+                    modifier = Modifier.size(48.dp),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    // 半透明の surface は contentColorFor が効かず、矢印が黒く沈むため明示する
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     tonalElevation = 3.dp,
                     shadowElevation = 3.dp
                 ) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "閉じる"
