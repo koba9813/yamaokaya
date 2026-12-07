@@ -698,13 +698,6 @@ private fun ShopContent(
             }
         }
 
-        Text(
-            text = if (isWithinRadius) "目の前の店舗" else "写真の上側がお店の方向",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-
         Spacer(modifier = Modifier.height(4.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {

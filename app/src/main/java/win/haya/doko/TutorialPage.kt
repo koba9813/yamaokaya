@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
@@ -252,7 +253,8 @@ internal fun TutorialPage(onClose: () -> Unit) {
                             granted = installAllowed,
                             reason = "GitHub で配布している APK に、アプリの中で更新するために使います。" +
                                 "F-Droid 版では使いません。",
-                            hint = "許可の画面で「この提供元を許可」をオンにしてください。",
+                            hint = "許可の画面で「この提供元を許可」をオンにしてください。" +
+                                "許可しない場合は、このまま次のページへ進んでも大丈夫です。",
                             grantedMessage = "アプリの中で更新できるようになりました。"
                         )
 
@@ -333,6 +335,7 @@ internal fun TutorialPage(onClose: () -> Unit) {
                             onRequest = { UpdateChecker.openInstallPermissionSettings(context) },
                             onOpenSettings = { UpdateChecker.openInstallPermissionSettings(context) },
                             onNext = ::goNext,
+                            showSecondary = false,
                             modifier = Modifier.weight(1f)
                         )
 
@@ -510,6 +513,31 @@ private fun DoneStep(
         }
     }
 
+    Spacer(modifier = Modifier.height(12.dp))
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Email,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "不具合や機能の要望などは、ホーム画面右上のメールアイコン" +
+                    "（開発者へのメッセージ）から送ってください。",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+
     Spacer(modifier = Modifier.height(16.dp))
     Text(
         text = "許可していない項目があっても、できることはそのまま使えます。" +
@@ -550,7 +578,8 @@ private fun PermissionActions(
     onRequest: () -> Unit,
     onOpenSettings: () -> Unit,
     onNext: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showSecondary: Boolean = true
 ) {
     if (granted) {
         Button(onClick = onNext, modifier = modifier.height(52.dp)) {
@@ -563,15 +592,17 @@ private fun PermissionActions(
         Button(onClick = onRequest, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text("許可する")
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            TextButton(onClick = onNext) {
-                Text("あとで")
-            }
-            TextButton(onClick = onOpenSettings) {
-                Text("設定を開く")
+        if (showSecondary) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                TextButton(onClick = onNext) {
+                    Text("あとで")
+                }
+                TextButton(onClick = onOpenSettings) {
+                    Text("設定を開く")
+                }
             }
         }
     }
