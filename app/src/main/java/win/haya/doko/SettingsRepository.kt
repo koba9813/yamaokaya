@@ -49,6 +49,24 @@ class SettingsRepository(context: Context) {
     }
 
     companion object {
+        /**
+         * 初回起動のチュートリアルを表示済みか。
+         *
+         * アプリを入れ直したらまた出したいので、バックアップには含めない。
+         */
+        fun hasSeenTutorial(context: Context): Boolean =
+            preferences(context).getBoolean(KEY_TUTORIAL_SEEN, false)
+
+        fun markTutorialSeen(context: Context) {
+            preferences(context).edit().putBoolean(KEY_TUTORIAL_SEEN, true).apply()
+        }
+
+        private fun preferences(context: Context) =
+            context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+        private const val PREFERENCES_NAME = "app_settings"
+        private const val KEY_TUTORIAL_SEEN = "tutorial_seen"
+
         /** 設定画面で選べる位置情報の更新間隔（秒）。 */
         val LOCATION_UPDATE_INTERVAL_OPTIONS = listOf(5, 10, 30, 60)
 

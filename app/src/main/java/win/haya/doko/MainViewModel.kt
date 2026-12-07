@@ -18,7 +18,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsRepository = SettingsRepository(application)
     private val favoriteStore = FavoriteStore(application)
-    private val localShopStore = LocalShopStore(application)
     private val notificationPrefs: SharedPreferences =
         application.getSharedPreferences(PREFS_NOTIFICATION, Context.MODE_PRIVATE)
 
@@ -55,10 +54,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _favoriteFirst = mutableStateOf(favoriteStore.isFavoriteFirst)
     val favoriteFirst: State<Boolean> = _favoriteFirst
-
-    /** この端末で追加した店舗（同梱データに無いラーメン店）。 */
-    private val _localShops = mutableStateOf(localShopStore.shops())
-    val localShops: State<List<LocalShop>> = _localShops
 
     /** 近い店舗リストから手動で選んだ店舗。null なら自動で選ぶ。 */
     private var manualShop: ShopInfo? = null
@@ -303,33 +298,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshFavorites(current)
             updateDisplayShop(current)
         }
-    }
-
-    /**
-     * 同梱データに無い店舗を登録する。
-     *
-     * 追加した店舗は [ShopFinder] 経由で近い店舗リスト・地図・ウィジェットにそのまま出る。
-     * 登録後はホーム画面の表示をその店舗に切り替える。同じ店舗が登録済みなら false。
-     */
-    fun addLocalShop(name: String, coordinates: Coordinates, category: String): Boolean {
-        val shop = LocalShop.atCurrentLocation(name, coordinates, category)
-        if (!ShopFinder.addLocalShop(getApplication(), shop)) return false
-
-        _localShops.value = localShopStore.shops()
-        val current = _currentCoordinates.value ?: return true
-        applyNearestShops(current)
-        selectShop(ShopFinder.toShopInfo(shop.toRegisteredShop(), current))
-        return true
-    }
-
-    /** 追加した店舗を削除する。 */
-    fun removeLocalShop(key: String) {
-        ShopFinder.removeLocalShop(getApplication(), key)
-        _localShops.value = localShopStore.shops()
-
-        val current = _currentCoordinates.value ?: return
-        if (manualShop?.userAdded == true) manualShop = null
-        applyNearestShops(current)
     }
 
     /** お気に入りから系列店を選ぶ（ホーム画面の表示を切り替える）。 */

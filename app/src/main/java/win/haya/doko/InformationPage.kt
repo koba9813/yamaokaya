@@ -135,8 +135,8 @@ internal fun InformationPage(
                 FeatureItem(
                     icon = Icons.Filled.AddLocationAlt,
                     iconTint = MaterialTheme.colorScheme.secondary,
-                    title = "店舗の追加",
-                    body = "マップに出てこないラーメン店を登録できます。ホーム画面のメニューか、地図の長押しから追加すると、すぐに近い店舗リストと地図に表示されます。"
+                    title = "店舗の追加（開発者への申請）",
+                    body = "マップに出てこないラーメン店を、アプリから開発者に申請できます。設定の「店舗を追加」か地図の長押しから送れます。内容を確認したうえでデータに反映するため、反映は次回のデータ更新になります。"
                 )
                 FeatureItem(
                     icon = Icons.Filled.Notifications,

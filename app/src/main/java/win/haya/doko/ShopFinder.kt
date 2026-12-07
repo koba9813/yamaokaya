@@ -9,8 +9,8 @@ import android.util.Log
  * データは OpenStreetMap（ODbL 1.0）由来で、`tools/fetch_osm_ramen.py` で再生成する。
  * 読み込みは重いので [load] を一度だけ呼び、以降はメモリ上のリストを使う。
  *
- * この端末で追加した店舗（[LocalShopStore]）は同梱データに混ぜて扱う。追加・削除のあとは
- * [reloadLocalShops] を呼び直すと、近い店舗リスト・地図・ウィジェットにそのまま反映される。
+ * マップにない店舗は、アプリから開発者へ申請して同梱データに反映してもらう
+ * （この端末だけで追加する仕組みは持たない）。
  */
 object ShopFinder {
 
@@ -23,11 +23,7 @@ object ShopFinder {
     @Volatile
     private var bundledShops: List<RegisteredShop> = emptyList()
 
-    /** この端末で追加した店舗。 */
-    @Volatile
-    private var localShops: List<RegisteredShop> = emptyList()
-
-    /** 同梱データと追加店舗を混ぜたもの（緯度の昇順）。 */
+    /** 同梱データ（緯度の昇順）。 */
     @Volatile
     private var shops: List<RegisteredShop> = emptyList()
 
@@ -52,37 +48,9 @@ object ShopFinder {
                 Log.w("ShopFinder", "店舗データの読み込みに失敗しました", e)
                 emptyList()
             }
-            localShops = readLocalShops(context)
             rebuild()
             loaded = true
         }
-    }
-
-    /**
-     * この端末で追加した店舗を読み直す。
-     * 追加・削除のあとに呼ぶと、検索結果に反映される。
-     */
-    fun reloadLocalShops(context: Context) {
-        synchronized(this) {
-            localShops = readLocalShops(context.applicationContext)
-            if (loaded) rebuild()
-        }
-    }
-
-    /** この端末で追加した店舗（削除などの管理用）。 */
-    fun getLocalShops(): List<RegisteredShop> = localShops
-
-    /** 追加した店舗を保存し、検索対象に加える。同じ店舗が登録済みなら false。 */
-    fun addLocalShop(context: Context, shop: LocalShop): Boolean {
-        val added = LocalShopStore(context).add(shop)
-        if (added) reloadLocalShops(context)
-        return added
-    }
-
-    /** 追加した店舗を削除し、検索対象から外す。 */
-    fun removeLocalShop(context: Context, key: String) {
-        LocalShopStore(context).remove(key)
-        reloadLocalShops(context)
     }
 
     /** 店舗データを読み込み済みか。読み込み前は [findNearestShops] が空リストを返す。 */
@@ -224,7 +192,6 @@ object ShopFinder {
         distanceMeters = distanceMeters,
         bearingDegrees = calculateBearing(current, shop.coordinates),
         category = shop.category,
-        userAdded = shop.userAdded
     )
 
     /**
@@ -281,20 +248,9 @@ object ShopFinder {
             .toList()
     }
 
-    // --- 端末内で追加した店舗 ------------------------------------------------
-
-    private fun readLocalShops(context: Context): List<RegisteredShop> =
-        try {
-            LocalShopStore(context).shops().map { it.toRegisteredShop() }
-        } catch (error: Exception) {
-            Log.w("ShopFinder", "追加した店舗の読み込みに失敗しました", error)
-            emptyList()
-        }
-
-    /** 同梱データと追加店舗を混ぜ直し、チェーン判定の索引も作り直す。 */
+    /** 同梱データを並べ直し、チェーン判定の索引も作り直す。 */
     private fun rebuild() {
-        val merged = (bundledShops + localShops).sortedBy { it.coordinates.lat }
-        shops = merged
-        chainCounts = merged.groupingBy { baseNameOf(it.name) }.eachCount()
+        shops = bundledShops.sortedBy { it.coordinates.lat }
+        chainCounts = shops.groupingBy { baseNameOf(it.name) }.eachCount()
     }
 }

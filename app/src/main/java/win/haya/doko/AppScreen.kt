@@ -21,8 +21,16 @@ internal sealed interface AppScreen {
     data object Feedback : AppScreen
     data object Favorites : AppScreen
 
-    /** Susutter（ラーメン写真の SNS）。 */
+    /**
+     * Susutter（ラーメン写真の SNS）。
+     *
+     * 今はどこからも開けない（ホームのボタンを外してある）。実装を戻すときは
+     * ホームの右上にこの画面へ遷移するボタンを足す。
+     */
     data object Susutter : AppScreen
+
+    /** 使い方と権限の案内（初回起動と設定から開く）。 */
+    data object Tutorial : AppScreen
 
     /** 店舗情報の修正申請。[target] は申請対象の店舗。 */
     data class ShopReport(val target: ShopInfo) : AppScreen

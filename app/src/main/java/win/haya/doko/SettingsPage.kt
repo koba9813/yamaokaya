@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -110,6 +111,7 @@ internal fun SettingsPage(
     onSettingsChanged: (AppSettings) -> Unit,
     onOpenFeedback: () -> Unit,
     onOpenAddShop: () -> Unit,
+    onOpenTutorial: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -208,6 +210,7 @@ internal fun SettingsPage(
                     onFavoriteFirstChange = onFavoriteFirstChange,
                     onOpenFeedback = onOpenFeedback,
                     onOpenAddShop = onOpenAddShop,
+                    onOpenTutorial = onOpenTutorial,
                     onOpenRoute = { route = it },
                     onSettingsChanged = apply,
                     modifier = pageModifier
@@ -263,6 +266,7 @@ private fun SettingsHome(
     onFavoriteFirstChange: (Boolean) -> Unit,
     onOpenFeedback: () -> Unit,
     onOpenAddShop: () -> Unit,
+    onOpenTutorial: () -> Unit,
     onOpenRoute: (SettingsRoute) -> Unit,
     onSettingsChanged: (AppSettings) -> Unit,
     modifier: Modifier = Modifier
@@ -287,13 +291,22 @@ private fun SettingsHome(
             SettingsRow(
                 icon = Icons.Filled.Add,
                 title = "店舗を追加",
-                subtitle = "マップにないラーメン店を登録する（この端末に保存）",
+                subtitle = "マップにないラーメン店を開発者に申請する",
                 onClick = onOpenAddShop,
+                highlight = true
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            SettingsRow(
+                icon = Icons.Filled.MenuBook,
+                title = "チュートリアル",
+                subtitle = "使い方と、必要な権限の確認",
+                onClick = onOpenTutorial,
                 highlight = true
             )
         }
         Text(
-            text = "どちらも匿名で送れます。スレッドは端末に保存され、開発者の返信をこのアプリで読めます。",
+            text = "どちらも匿名で送れます。送った内容は開発者が確認してデータに反映します。" +
+                "スレッドは端末に保存され、開発者の返信をこのアプリで読めます。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp)

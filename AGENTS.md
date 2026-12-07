@@ -82,27 +82,41 @@
 - `ShopFinder`（`app/src/main/java/win/haya/doko/ShopFinder.kt`）が assets の TSV を読み込み、`findNearestShops(current, limit)` で近い順に返す。4 列目のカテゴリは `RegisteredShop.category` / `ShopInfo.category` に入る（無いデータは「その他」）
 - `findShopsInBounds(bounds, limit, category)` は地図用。`category` を渡すとカテゴリで絞り込む
 - 読み込みは `MainViewModel` の `viewModelScope`（Dispatchers.IO）で 1 度だけ実行。`ShopFinder.load()` は冪等
-- 同梱データと**この端末で追加した店舗**（`LocalShopStore`）を混ぜて返す。`ShopFinder.reloadLocalShops()` で読み直すと、
-  近い店舗・地図・ウィジェット・検索すべてに反映される
+- 返すのは同梱データのみ（端末内に店舗を足す仕組みは廃止した。追加は開発者への申請）
 - 距離計算は全店舗走査だが、上位 N 件だけを保持する挿入方式（全店舗ソートを避ける）。方位の計算は返す店舗のみ
 - 起動直後などデータ未読み込みのときは検索せず、読み込み完了後に最新の現在地で再計算する
 - ウィジェットと距離トラッカーサービスは自前で `ShopFinder.load(context)` を呼ぶ（Activity 無しで起動される場合があるため）
 
-## 実装済み: 店舗の追加（同梱データに無い店舗）
+## 実装済み: 店舗の追加（開発者への申請）
 
-同梱データはアプリの更新でしか増えないため、ユーザーが見つけた店舗をその場で登録できる。
+同梱データはアプリの更新でしか増えないため、ユーザーが見つけた店舗を**開発者へ申請**できる。
+申請は `ShopReportKind.NEW_SHOP` として送り、開発者が確認してから同梱データに反映する
+（この端末だけに店舗を足す仕組みは持たない。`LocalShopStore` は廃止）。
 
-- `AddShopPage`（`AddShopPage.kt`）— 店名・カテゴリ・位置・メモを入れて「この端末に追加」
-  - チェーン店は支店名まで入れさせる（`ShopNames.hasBranch` で判定し、足りなければ保存させない）
+- `AddShopPage`（`AddShopPage.kt`）— 店名・カテゴリ・位置・出典リンク・メモを入れて「この内容で申請する」
+  - チェーン店は支店名まで入れさせる（`ShopNames.hasBranch` で判定し、足りなければ送らせない）
   - 位置は「現在地」か「地図で選ぶ」（`MapLocationPicker`。画面中央の十字＝`ic_map_crosshair.xml` が選ぶ位置）
-  - 「運営にも知らせる」（既定 ON）で `ShopReportKind.NEW_SHOP` の申請も送る。送信に失敗しても端末への保存は残す
-  - 画面下に「この端末で追加した店舗」の一覧と削除ボタンを置く
-- `LocalShops.kt` — `LocalShop`（店名・座標・カテゴリ・作成時刻）と `LocalShopStore`
-  - 保存先は `SharedPreferences`（`local_shops` / `items`）で、サーバーには送らない
-  - `RegisteredShop.userAdded` / `ShopInfo.userAdded` が立ち、ホームと近い店舗リストに「この端末で追加」と出る
-- 導線: ホームの「⋮」メニュー >「店舗を追加」、Maps の**長押し**（その座標を初期値に）、設定の「店舗を追加」
-- 追加した店舗は `ShopFinder` の検索対象に入るので、お気に入り・地図のピン・近い店舗リスト・ウィジェットでも普通の店舗として扱われる
-- 店舗情報の修正申請（`ShopReportPage`）は**登録済み店舗のみ**（情報の誤り / 閉店）。新規追加は `AddShopPage` が担当する
+  - 「確認できる情報」として**出典リンク（任意）**を促す（Google マップの共有リンク・公式サイト・食べログなど）。
+    `http` で始まらない入力はエラーにし、送るときは `comment` の先頭に「出典: <URL>」として入れる
+  - 送信に失敗したらその場でやり直せる（店舗は端末に残さない）
+  - `MapLocationPicker` は osmdroid 標準の拡大・縮小ボタンを消し（`setBuiltInZoomControls(false)`）、
+    下部の「キャンセル / この場所にする」は 1 枚のカードにまとめて視認性を上げている
+- 導線: 設定の「店舗を追加」、Maps の**長押し**（その座標を初期値に）
+- 店舗情報の修正申請（`ShopReportPage`）は**登録済み店舗のみ**（情報の誤り / 閉店）
+
+## 実装済み: チュートリアル
+
+初回起動と設定から、使い方と必要な権限を案内する。
+
+- `TutorialPage`（`AppScreen.Tutorial`）— 使い方 4 項目と、権限 3 つ（正確な位置情報 / 通知 /
+  不明なアプリのインストール）をカードで並べる。それぞれ「なぜ必要か」と、その場で許可するボタンを置く
+- 権限の状態は `ON_RESUME` のたびに取り直す（設定画面から戻ったときに追従させる）
+- 不明なアプリのインストールは `BuildConfig.SELF_UPDATE_ENABLED`（GitHub 版）のときだけ出す。
+  判定と設定画面の起動は `UpdateChecker.canInstallPackages` / `openInstallPermissionSettings`
+- 初回起動は `MainScreenBody` の `LaunchedEffect(splashFinished)` で判定し、
+  `SettingsRepository.hasSeenTutorial` が false ならスプラッシュ後に開いて既読にする
+  （既読フラグは `app_settings` / `tutorial_seen`。バックアップには含めない）
+- 設定ホームの先頭グループ「チュートリアル」からいつでも開ける
 
 ## 実装済み: テーマ切り替え
 
@@ -122,15 +136,17 @@
 ## 実装済み: メイン画面
 
 - 上部のタイトルは `Ramen is` + 状態（`Doko?` / 距離 / `Koko`）。スプラッシュのタイトルがそのまま上へ移動する
-  - スプラッシュとホームで**同じ字面**（`headlineSmall` + `displayLarge`）を使い、色は白 → ホームの色へ補間する
+  - スプラッシュとホームで**同じ字面**（`Ramen is` = `displaySmall`、状態 = `displayLarge`）を使い、色は白 → ホームの色へ補間する
+  - 状態の文字は距離が出る前（`Doko?`）も出たあと（`X m`）も同じ大きさ（`displayLarge`）。色だけ変える
   - 移動先は `onGloballyPositioned` で実測したホームのタイトルの中心（`homeTitleCenter`）。余白を変えてもずれない
   - 移動中は `titleProgress`（`Animatable`）で位置と色を同時に動かし、終わったら `titleMoved` でホームのタイトルに切り替える
-- **ごちゃつきを避けるため、上部は「地図」アイコン＋「⋮」メニューだけ**にする
-  - メニュー: 店舗を追加 / お気に入り / この店舗の情報を修正 / Susutter / 情報 / 設定
-  - 以前の 4 つのアイコン縦並び・カテゴリチップ・「お気に入り優先 / 最寄り優先」チップは廃止
+- 上部右側はアイコン 4 つを縦に並べる（**地図 / 開発者へのメッセージ / 情報 / 設定**）
+  - メッセージは `AppScreen.Feedback`、情報は `AppScreen.Information`
+  - Susutter のボタンは外してある（画面自体は残すが、どこからも開けない）
+  - カテゴリチップと「お気に入り優先 / 最寄り優先」チップは廃止
 - 店舗から 50m 以内（`KOKO_RADIUS_METERS`）で「Koko」表示と「ここだ！」カードに切り替わる
 - 画面中央のラーメン画像は方位センサーに追従して回転し、タップで別の写真に切り替わる
-- 店舗名の下は 1 行だけ（カテゴリ ・ 表示の出どころ ・ 追加した店舗か）。☆ は店舗名の右
+- 店舗名の下は 1 行だけ（カテゴリ ・ 表示の出どころ）。☆ は店舗名の右
 - 画面下は「地図で開く」と「近い店舗 N」の 2 つのボタンだけ。近い店舗リスト（最大 15 件、
   `MainViewModel.NEARBY_SHOP_LIMIT`）はボタンで開き、行をタップすると表示がその店舗に切り替わる
   - 手動で選んだあとは「最寄りの店舗に戻す」で自動表示に戻せる
@@ -236,7 +252,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
   - `SusutterApi.kt` — HTTP クライアント（`HttpURLConnection`）。`SUSUTTER_BASE_URL` は `app/build.gradle.kts`
   - `SusutterSession.kt` — Bearer トークンを `EncryptedSharedPreferences`（Keystore）に保存。作れない端末ではメモリ保持のみ（平文保存には落とさない）
   - `SusutterPage.kt` — ログイン / フィード / 投稿（Photo Picker）/ いいね / 削除。画像表示は Coil + OkHttp インターセプタで `Authorization` を付ける
-  - ホーム画面右上の写真アイコン（`Icons.Filled.AddPhotoAlternate`）から開く（`AppScreen.Susutter`）
+  - **今はどこからも開けない**（ホームの写真アイコンを外した）。`AppScreen.Susutter` と
+    `SusutterPage` は残してあるので、戻すときはホーム右上にボタンを 1 つ足すだけでよい
 - サーバー側
   - `server/susutter_api.py` — 標準ライブラリ + `webauthn` + `Pillow`。フィードバック API とは別プロセス・別 DB
   - `127.0.0.1:8791` / 公開 `https://susutter.haya.win`（既存トンネル `ramen-api` の ingress に追加）
@@ -328,8 +345,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `MainViewModel.kt` — 位置情報・方位・設定・店舗検索の ViewModel
 - `ShopFinder.kt` — 同梱 TSV の読み込み、追加した店舗のマージ、最寄り店舗計算
 - `ShopNames.kt` — チェーン店名のルール（「チェーン名 支店名」への正規化・支店名の判定）
-- `LocalShops.kt` — この端末で追加した店舗の保存（`LocalShop` / `LocalShopStore`）
-- `AddShopPage.kt` — 店舗の追加画面と地図での位置選択
+- `AddShopPage.kt` — 店舗の追加申請（開発者へ送る）と地図での位置選択
+- `TutorialPage.kt` — 使い方と権限の案内（初回起動・設定から）
 - `AppTheme.kt` — `ThemeMode` ごとのカラースキーム、`FontMode` ごとのタイポグラフィ、`RamenTheme`
 - `FontMode.kt` / `ThemeMode.kt` / `Color.kt` — フォント・テーマ定義とカラートークン
 - `SettingsPage.kt` / `SettingsRepository.kt` — 設定画面と `AppSettings` の永続化
@@ -358,7 +375,6 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - `app/src/test/java/win/haya/doko/` — Robolectric ベースのユニットテスト
   - `ShopFinderTest` — TSV のパース、最寄り検索、同梱データの網羅性（主要都市の近くに店舗がある）
   - `ShopNamesTest` — チェーン店名の正規化（区切りの挿入）と支店名の判定
-  - `LocalShopsTest` — 追加した店舗の保存・削除と、検索（最寄り / 範囲 / 名前）への反映
   - `BackupManagerTest` / `SettingsRepositoryTest` / `LocationUtilsTest`
   - `UpdateCheckWorkerTest` / `UpdateNotificationTest`
   - `WidgetScreenshotTest` — ウィジェット各レイアウト（標準 / コンパクト / ミニマル）を `RemoteViews.apply()` で描画して PNG 出力（`@GraphicsMode(NATIVE)` + `unitTests.isIncludeAndroidResources = true` が必要）
@@ -443,9 +459,9 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - [ ] チェーン店の支店名は `tools/fetch_chain_shops.py` の対応分（幸楽苑 / 一蘭 / 中本 / 神座 / 田所商店 / くるまや / 魁力屋）を公式名に置き換え済み。
       残り（天下一品・丸源ラーメン・来来亭・一風堂・ラーメンショップ・大勝軒など）は公式サイトが座標を返さない（住所のみ / JS 生成 / 取得拒否）ため未対応。
       公式名にしたい店舗は `tools/curated/` に追記する
-- [ ] 店舗追加画面の実機確認（現在地 / 地図で選ぶ / 運営に送信 / 削除）
+- [x] 店舗追加画面の実機確認（現在地 / 地図で選ぶ / 出典リンク / 送信）
 - [ ] バックアップ機能の実機動作確認（設定の書き出し・読み込み・共有）
-- [ ] Susutter の実機確認（パスキー登録 → 投稿 → フィード → いいね → 削除）。検証時はスマホの Wi-Fi が切れていると `UnknownHostException` になるだけなので、まず通信を有効にする
+- [ ] Susutter の実機確認（パスキー登録 → 投稿 → フィード → いいね → 削除）。**画面は今どこからも開けないので、戻してから行う**。検証時はスマホの Wi-Fi が切れていると `UnknownHostException` になるだけなので、まず通信を有効にする
 - [ ] Susutter のリリースビルド確認（release の assetlinks は登録済みだが、実際にリリース APK での登録は未検証）
 
 ## ユーザー情報

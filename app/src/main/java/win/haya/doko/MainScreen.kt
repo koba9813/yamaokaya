@@ -45,7 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
@@ -148,6 +148,7 @@ internal fun MainScreen(
                     onSettingsChanged = { viewModel.updateSettings(it) },
                     onOpenFeedback = { screen = AppScreen.Feedback },
                     onOpenAddShop = { screen = AppScreen.AddShop(null) },
+                    onOpenTutorial = { screen = AppScreen.Tutorial },
                     onClose = { screen = AppScreen.Main }
                 )
 
@@ -193,11 +194,10 @@ internal fun MainScreen(
                 is AppScreen.AddShop -> AddShopPage(
                     initialCoordinates = target.coordinates,
                     currentCoordinates = viewModel.currentCoordinates.value,
-                    localShops = viewModel.localShops.value,
-                    onAdd = { name, coordinates, category ->
-                        viewModel.addLocalShop(name, coordinates, category)
-                    },
-                    onRemoveLocalShop = { key -> viewModel.removeLocalShop(key) },
+                    onClose = { screen = AppScreen.Main }
+                )
+
+                AppScreen.Tutorial -> TutorialPage(
                     onClose = { screen = AppScreen.Main }
                 )
             }
@@ -313,6 +313,14 @@ private fun MainScreenBody(
         }
     }
 
+    // 初回起動のときだけ、スプラッシュが終わってからチュートリアルを開く
+    LaunchedEffect(splashFinished) {
+        if (splashFinished && !SettingsRepository.hasSeenTutorial(context)) {
+            SettingsRepository.markTutorialSeen(context)
+            onNavigate(AppScreen.Tutorial)
+        }
+    }
+
     // スプラッシュのタイトルを、ホームのタイトルの中心まで移動して色を移す。
     // 位置が測れるのはレイアウト後なので、数フレーム待ってから動かす。
     LaunchedEffect(splashFinished) {
@@ -385,7 +393,7 @@ private fun MainScreenBody(
                                 TitleText(
                                     prefix = "Ramen is",
                                     suffix = suffixText,
-                                    baseStyle = MaterialTheme.typography.headlineSmall,
+                                    baseStyle = MaterialTheme.typography.displaySmall,
                                     emphasizedStyle = MaterialTheme.typography.displayLarge,
                                     baseColor = MaterialTheme.colorScheme.onSurface,
                                     emphasizedColor = MaterialTheme.colorScheme.primary,
@@ -414,10 +422,10 @@ private fun MainScreenBody(
                                         contentDescription = "地図"
                                     )
                                 }
-                                IconButton(onClick = { onNavigate(AppScreen.Susutter) }) {
+                                IconButton(onClick = { onNavigate(AppScreen.Feedback) }) {
                                     Icon(
-                                        imageVector = Icons.Filled.AddPhotoAlternate,
-                                        contentDescription = "Susutter"
+                                        imageVector = Icons.Filled.Email,
+                                        contentDescription = "開発者へのメッセージ"
                                     )
                                 }
                                 IconButton(onClick = { onNavigate(AppScreen.Information) }) {
@@ -611,7 +619,7 @@ private fun MainScreenBody(
                 TitleText(
                     prefix = "Ramen is",
                     suffix = suffixText,
-                    baseStyle = MaterialTheme.typography.headlineSmall,
+                    baseStyle = MaterialTheme.typography.displaySmall,
                     emphasizedStyle = MaterialTheme.typography.displayLarge,
                     baseColor = lerp(Color.White, homeBaseColor, progress),
                     emphasizedColor = lerp(Color.White, homeEmphasizedColor, progress),
@@ -742,7 +750,6 @@ private fun ShopContent(
                         ShopDisplaySource.NEAREST -> "最寄り"
                     }
                 )
-                if (shop.userAdded) add("この端末で追加")
             }.joinToString(" ・ "),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -976,8 +983,9 @@ private fun TitleText(
             label = "suffix"
         ) { s ->
             Text(
+                // 距離が出る前の "Doko?" も、距離が出たあとの "X m" と同じ大きさにする
                 text = s,
-                style = if (emphasize) emphasizedStyle else baseStyle,
+                style = emphasizedStyle,
                 color = if (emphasize) emphasizedColor else baseColor,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
@@ -1062,8 +1070,7 @@ private fun NearbyShopsList(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}" +
-                                (if (shop.userAdded) " ・ 追加した店舗" else ""),
+                            text = "${formatDistance(shop.distanceMeters)} ・ ${shop.category}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

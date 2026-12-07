@@ -1,6 +1,7 @@
 package win.haya.doko
 
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,25 +10,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +38,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -53,33 +55,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.views.MapView
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
 
 private const val MAX_ADD_SHOP_NAME_LENGTH = 60
 private const val MAX_ADD_SHOP_NOTE_LENGTH = 500
 
-/** 追加画面で選べるカテゴリ。同梱データのカテゴリに「その他」を加えたもの。 */
+/** 追加申請で選べるカテゴリ。同梱データのカテゴリに「その他」を加えたもの。 */
 private val ADD_SHOP_CATEGORIES = listOf(
     "醤油", "豚骨", "味噌", "塩", "家系", "二郎系", "煮干し",
     "つけ麺", "油そば", "鶏白湯", DEFAULT_SHOP_CATEGORY
 )
 
 /**
- * 同梱データに無い店舗を追加する画面。
+ * マップにない店舗を開発者へ申請する画面。
  *
- * 追加した店舗はこの端末に保存し、近い店舗リスト・地図・ウィジェットにすぐ出る。
- * 「運営にも知らせる」を有効にすると、同じ内容を店舗追加の申請として送信する
- * （次回のデータ更新でアプリ全体に反映される）。
+ * この端末だけに店舗を足すのではなく、 [ShopReportKind.NEW_SHOP] の申請として送る。
+ * 開発者が内容を確認してから同梱データに反映するため、反映は次回のデータ更新になる。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddShopPage(
     initialCoordinates: Coordinates?,
     currentCoordinates: Coordinates?,
-    localShops: List<LocalShop>,
-    onAdd: (name: String, coordinates: Coordinates, category: String) -> Boolean,
-    onRemoveLocalShop: (key: String) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -88,8 +86,8 @@ internal fun AddShopPage(
     var shopName by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(DEFAULT_SHOP_CATEGORY) }
     var coordinates by remember { mutableStateOf(initialCoordinates ?: currentCoordinates) }
+    var sourceUrl by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var shareWithOperator by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
     var categoryMenuOpen by remember { mutableStateOf(false) }
     var pickerOpen by remember { mutableStateOf(false) }
@@ -97,7 +95,8 @@ internal fun AddShopPage(
 
     val chain = ShopNames.chainIn(shopName)
     val needsBranch = chain != null && shopName.isNotBlank() && !ShopNames.hasBranch(shopName)
-    val position = coordinates
+    // リンクは任意。ただし貼るなら URL の形になっているかだけ見る。
+    val sourceInvalid = sourceUrl.isNotBlank() && !sourceUrl.trim().startsWith("http")
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -105,7 +104,7 @@ internal fun AddShopPage(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "店舗を追加",
+                            text = "店舗の追加を申請",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -127,8 +126,8 @@ internal fun AddShopPage(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "マップに出てこないラーメン店を登録します。登録した店舗はこの端末に保存され、" +
-                        "近い店舗リストと地図にすぐ表示されます。",
+                    text = "マップに出てこないラーメン店を、アプリのデータに追加する申請です。" +
+                        "開発者が確認してから反映するため、すぐには表示されません。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -182,10 +181,13 @@ internal fun AddShopPage(
 
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = if (position == null) {
+                            text = if (coordinates == null) {
                                 "位置: 未設定"
                             } else {
-                                "位置: %.5f, %.5f".format(position.lat, position.lon)
+                                "位置: %.5f, %.5f".format(
+                                    coordinates?.lat ?: 0.0,
+                                    coordinates?.lon ?: 0.0
+                                )
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -218,6 +220,40 @@ internal fun AddShopPage(
                                 Text("地図で選ぶ")
                             }
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                SectionTitle(title = "確認できる情報")
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OutlinedTextField(
+                            value = sourceUrl,
+                            onValueChange = {
+                                sourceUrl = it.take(MAX_ADD_SHOP_NOTE_LENGTH)
+                                errorMessage = null
+                            },
+                            label = { Text("出典リンク（任意）") },
+                            placeholder = { Text("https://maps.app.goo.gl/... など") },
+                            singleLine = true,
+                            isError = sourceInvalid,
+                            supportingText = {
+                                if (sourceInvalid) {
+                                    Text("http から始まる URL を貼ってください。")
+                                } else {
+                                    Text(
+                                        "このお店が実在すると分かるページの URL を貼ってください" +
+                                            "（Google マップの共有リンク・お店の公式サイト・食べログなど）。" +
+                                            "任意ですが、あると確認が早くなります。"
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedTextField(
@@ -228,34 +264,6 @@ internal fun AddShopPage(
                             minLines = 2,
                             modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "運営にも知らせる",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "次回のデータ更新で、ほかの端末にも表示されます（匿名で送信）。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = shareWithOperator,
-                                onCheckedChange = { shareWithOperator = it }
-                            )
-                        }
                     }
                 }
 
@@ -288,112 +296,62 @@ internal fun AddShopPage(
                             errorMessage = "位置を決めてください（現在地か地図で選ぶ）。"
                             return@Button
                         }
-
-                        val normalized = ShopNames.normalize(shopName)
-                        val added = onAdd(normalized, target, category)
-                        if (!added) {
-                            errorMessage = "同じ店舗がすでに登録されています。"
+                        if (sourceInvalid) {
+                            errorMessage = "出典リンクは http から始まる URL を貼ってください。"
                             return@Button
                         }
 
-                        Toast.makeText(
-                            context,
-                            "「$normalized」を追加しました",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        val normalized = ShopNames.normalize(shopName)
+                        val comment = buildList {
+                            val url = sourceUrl.trim()
+                            if (url.isNotEmpty()) add("出典: $url")
+                            val memo = note.trim()
+                            if (memo.isNotEmpty()) add(memo)
+                        }.joinToString("\n")
 
-                        if (shareWithOperator) {
-                            sending = true
-                            scope.launch {
-                                runCatching {
-                                    FeedbackApi.submitShopReport(
-                                        ShopReport(
-                                            kind = ShopReportKind.NEW_SHOP,
-                                            shopName = normalized,
-                                            category = category,
-                                            coordinates = target,
-                                            comment = note.trim()
-                                        ),
-                                        getAppVersionName(context)
-                                    )
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        "端末には追加しましたが、運営への送信に失敗しました。",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                                sending = false
-                                onClose()
-                            }
-                        } else {
-                            onClose()
+                        sending = true
+                        scope.launch {
+                            val sent = runCatching {
+                                FeedbackApi.submitShopReport(
+                                    ShopReport(
+                                        kind = ShopReportKind.NEW_SHOP,
+                                        shopName = normalized,
+                                        category = category,
+                                        coordinates = target,
+                                        comment = comment
+                                    ),
+                                    getAppVersionName(context)
+                                )
+                            }.isSuccess
+                            sending = false
+                            Toast.makeText(
+                                context,
+                                if (sent) {
+                                    "「$normalized」の追加を申請しました"
+                                } else {
+                                    "送信に失敗しました。通信環境を確認して、もう一度お試しください。"
+                                },
+                                Toast.LENGTH_LONG
+                            ).show()
+                            if (sent) onClose()
                         }
                     },
                     enabled = !sending && shopName.isNotBlank() && coordinates != null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Add,
+                        imageVector = Icons.Filled.Send,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (sending) "送信中..." else "この端末に追加")
-                }
-
-                if (localShops.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    SectionTitle(title = "この端末で追加した店舗")
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column {
-                            localShops.forEachIndexed { index, shop ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = shop.name,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 2
-                                        )
-                                        Text(
-                                            text = "${shop.category} ・ %.5f, %.5f"
-                                                .format(shop.coordinates.lat, shop.coordinates.lon),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    IconButton(onClick = { onRemoveLocalShop(shop.key) }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = "${shop.name} を削除",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Text(if (sending) "送信中..." else "この内容で申請する")
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "追加した店舗はこの端末にだけ保存されます。" +
-                        "アプリを削除すると消えるため、残したい店舗は「運営にも知らせる」で共有してください。",
+                    text = "送るのは店舗名・カテゴリ・位置・メモだけで、端末を特定する情報は含みません。" +
+                        "反映されると、ほかの端末のアプリにも表示されます。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -421,7 +379,6 @@ private fun MapLocationPicker(
     onConfirm: (Coordinates) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -434,6 +391,8 @@ private fun MapLocationPicker(
                         setDestroyMode(false)
                         setTileSource(TileSourceFactory.MAPNIK)
                         setMultiTouchControls(true)
+                        // osmdroid 標準の拡大・縮小ボタンは画面下に重なって見づらいので消す
+                        setBuiltInZoomControls(false)
                         setUseDataConnection(true)
                         controller.setZoom(PICKER_ZOOM)
                         controller.setCenter(GeoPoint(initial.lat, initial.lon))
@@ -455,6 +414,7 @@ private fun MapLocationPicker(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .padding(12.dp)
             ) {
                 Surface(
@@ -471,28 +431,56 @@ private fun MapLocationPicker(
                 }
             }
 
-            Row(
+            // 下部の操作は、地図に埋もれないよう 1 枚のカードにまとめる
+            Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 4.dp,
+                shadowElevation = 6.dp
             ) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text("キャンセル")
-                }
-                Button(
-                    onClick = {
-                        val center = mapView?.mapCenter
-                        if (center != null) {
-                            onConfirm(Coordinates(center.latitude, center.longitude))
-                        } else {
-                            onConfirm(initial)
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("この場所にする")
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        shape = CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline
+                        )
+                    ) {
+                        Text("キャンセル", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            val center = mapView?.mapCenter
+                            if (center != null) {
+                                onConfirm(Coordinates(center.latitude, center.longitude))
+                            } else {
+                                onConfirm(initial)
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .height(52.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Text("この場所にする", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
