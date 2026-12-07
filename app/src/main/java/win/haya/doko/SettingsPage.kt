@@ -686,6 +686,8 @@ private fun AboutPage(
             InfoRow(title = "登録店舗数", value = "${ShopFinder.getShopCount()} 店舗")
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             InfoRow(title = "店舗データ", value = "OpenStreetMap（ODbL 1.0）")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            SourceList()
         }
 
         SectionTitle(title = "リンク")
@@ -1093,6 +1095,50 @@ private fun SettingsSwitchRow(
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
     )
+}
+
+/**
+ * チェーン店の支店名を取得している公式店舗検索の一覧。
+ *
+ * 店舗データ自体は OpenStreetMap 由来で、OSM に支店名が無い店舗だけを
+ * 各社の公式店舗検索（`tools/fetch_chain_shops.py`）の店名で補っている。
+ */
+private val CHAIN_NAME_SOURCES = listOf(
+    "幸楽苑" to "stores.kourakuen.co.jp",
+    "一蘭" to "ichiran.com",
+    "蒙古タンメン中本" to "www.moukotanmen-nakamoto.com",
+    "神座" to "kamukura.co.jp",
+    "田所商店" to "misoya.net",
+    "くるまやラーメン" to "www.kurumaya.co.jp",
+    "魁力屋" to "shop.kairikiya.co.jp"
+)
+
+/** 取得元の内訳。見出しの下に、参照先のドメインを並べる。 */
+@Composable
+private fun SourceList(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = "支店名の出典",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Text(
+            text = "チェーン店は、OSM に支店名が無い店舗だけ各社の公式店舗検索の店名にしています。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        CHAIN_NAME_SOURCES.forEach { (chain, host) ->
+            Text(
+                text = "$chain（$host）",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 /** 値を出すだけの行（バージョンなど）。 */

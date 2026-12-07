@@ -71,6 +71,8 @@
   - `--apply` で書き換え。取得結果は `tools/cache/` にキャッシュする（git 管理外）。座標の桁数と行の並びは変えない
 - 公式の支店名は `tools/fetch_chain_shops.py` で取り込む（上記「店舗データのパイプライン」）。OSM に支店名が無い店舗でも、
   公式リストに同じ座標の店舗があれば公式名になる
+- 取得元は設定 >「アプリについて」>「店舗データ／支店名の出典」に表示する（`SettingsPage.kt` の `CHAIN_NAME_SOURCES`）。
+  対応チェーンを増やしたらここも追記する
 - `tools/fetch_osm_ramen.py` も生成時に `branch` タグから同じ形へ整える。再生成したあとは
   `normalize_chain_names.py --apply` と `fetch_chain_shops.py --apply` を通すと、支店名が揃う
 - `CHAIN_NAMES`（Python）と `KNOWN_CHAINS`（Kotlin / `ShopChains.kt`）は同じ並びを保つ
