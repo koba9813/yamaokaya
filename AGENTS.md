@@ -108,8 +108,13 @@
 
 初回起動と設定から、使い方と必要な権限を案内する。
 
-- `TutorialPage`（`AppScreen.Tutorial`）— 使い方 4 項目と、権限 3 つ（正確な位置情報 / 通知 /
-  不明なアプリのインストール）をカードで並べる。それぞれ「なぜ必要か」と、その場で許可するボタンを置く
+- `TutorialPage`（`AppScreen.Tutorial`）— **1 ページ 1 テーマのステッパー**（`HorizontalPager`）
+  - ページ: 使い方 → 正確な位置情報 → 通知 → 不明なアプリのインストール（GitHub 版のみ）→ まとめ
+  - 上部に「n / 全ページ」と `LinearProgressIndicator`、下部に「戻る」と主要ボタン
+  - 権限ページの主要ボタンは「許可する」（許可済みなら「次へ」）、下に「あとで / 設定を開く」
+  - **許可できたら 600ms 後に自動で次のページへ送る**。送ったページは `autoAdvancedFrom` に記録し、
+    戻ってきたときは送り直さない（`scope.launch` で動かして `LaunchedEffect` の再起動に中断されないようにする）
+  - それぞれのページに「なぜ必要か」を書き、まとめページで許可状況を一覧する
 - 権限の状態は `ON_RESUME` のたびに取り直す（設定画面から戻ったときに追従させる）
 - 不明なアプリのインストールは `BuildConfig.SELF_UPDATE_ENABLED`（GitHub 版）のときだけ出す。
   判定と設定画面の起動は `UpdateChecker.canInstallPackages` / `openInstallPermissionSettings`
