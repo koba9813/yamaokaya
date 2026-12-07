@@ -46,9 +46,8 @@ F-Droid は「同梱する全アセットに再配布可能なライセンスが
 F-Droid は `fastlane/metadata/android/<locale>/` から説明文とスクリーンショットを読み取ります。
 
 - `full_description.txt` / `short_description.txt` / `title.txt`
-- `images/phoneScreenshots/1.png` 〜 `2.png`（メイン画面 / 設定画面）
-  ※ V.beta4.0 でスタンプラリー・ギャラリーを削除したため、3.png / 4.png は削除済み。
-  1.png / 2.png は旧「Yamaokaya is Doko?」時代の画面なので、撮り直しが必要。
+- `images/phoneScreenshots/1.png` 〜 `4.png`（メイン画面 / Maps / 設定画面 / チュートリアル）
+  ※ V.beta4.0 で現在の UI に撮り直し済み（ja-JP / en-US 共通の画像）。
 
 ## 2. 申請前の残タスク
 

@@ -1,7 +1,9 @@
 V.beta4.0
 - Renamed to "Ramen is Doko?" and now finds ramen shops across Japan
-- Shop data rebuilt from OpenStreetMap with over 15,000 shops
+- Shop data rebuilt from OpenStreetMap with over 11,000 shops
 - Removed stamp rally, photo gallery, and in-app camera to focus on distance and direction
-- Backups now cover settings only (theme, font, notifications)
+- Chain shops are shown as "chain name + branch name", filled in from each chain's official shop search
 - Added a Maps page: a freely pannable OpenStreetMap map with shop pins
-- Renamed the "Yamaokaya" theme to "Red"
+- Shops missing from the map can now be requested from the app
+- Added a first-run tutorial covering how to use the app and the permissions it needs
+- Themes reduced to dark / light, with a font switcher

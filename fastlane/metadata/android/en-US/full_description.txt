@@ -3,15 +3,19 @@ Ramen is Doko? is a free and open-source Android app that shows the distance and
 Features:
 - Real-time distance and bearing to the nearest shop
 - A ramen image in the center points toward the shop
-- A list of the five closest shops around you
+- A list of the fifteen closest shops around you
 - The display changes to "Ramen is Koko" within 50 m of a shop
+- Favorites (for chains, register every branch with one tap)
 - Persistent notification with the nearest shop distance (background location)
 - Home screen widgets (standard / compact / minimal)
 - Maps: a freely pan and zoomable OpenStreetMap map with pins on nearby shops (filter by style: Jiro-style, Iekei, shoyu, ...)
-- Three themes (dark / light / red) and two fonts
+- Two themes (dark / light) and two fonts
+- A first-run tutorial that explains the app and the permissions it needs
 
 What you get:
-- Over 15,000 ramen shops in Japan bundled offline (derived from OpenStreetMap)
+- Over 11,000 ramen shops in Japan bundled offline (derived from OpenStreetMap)
+- Chain shops are shown as "chain name + branch name", filled in from each chain's official shop search
+- Shops missing from the map can be requested from the app
 - No Google Play Services required
 - No ads or analytics. Your location is never sent anywhere (except map tile requests in Maps)
 - Theme and notification settings can be moved to another device as a ZIP file

@@ -385,7 +385,9 @@ private fun MainScreenBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 88.dp),
+                                    // 右のアイコン列に重ならない範囲で幅を広く取る
+                                    // （"1.76 km" のような長い距離が折り返さないように）
+                                    .padding(start = 64.dp, end = 64.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 // スプラッシュのタイトルが移動し終わるまでは透明にしておく。
@@ -981,7 +983,8 @@ private fun TitleText(
                 style = emphasizedStyle,
                 color = if (emphasize) emphasizedColor else baseColor,
                 fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
         }
     }

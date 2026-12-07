@@ -455,7 +455,7 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - [x] スタンプラリー / 写真ギャラリー / カメラ / Instagram 共有の削除
 - [x] テーマ・ウィジェット・リソースの改名（山岡家 → レッド / Ramen）
 - [x] fastlane メタデータ（`title.txt` / `short_description.txt` / `full_description.txt` / `changelogs/10.txt`）の Ramen is Doko? 向け更新
-- [ ] **スクリーンショットの撮り直し**（`docs/screenshots/main.png` / `settings.png`、`fastlane/.../phoneScreenshots/1-2.png` は旧「Yamaokaya is」表示のまま。`docs/screenshots/stamp-rally.png` / `gallery.png` は削除済み。fastlane の未追跡ファイル `3.png` / `4.png` も削除済み画面なので、撮り直し後に整理する）
+- [x] スクリーンショットの撮り直し（`docs/screenshots/` の main / maps / settings / tutorial と、`fastlane/.../phoneScreenshots/1〜4.png` を現在の UI で撮り直した）
 - [ ] デバッグ APK は署名が異なるため実機の既存アプリに上書きできない（スクリーンショット撮影時は要アンインストールの確認）
 - [ ] Web 版（`web/`）の店舗データと名称の更新
 - [ ] ラーメン画像（Photo by Sagara）の再配布ライセンス確定（F-Droid 提出の必須条件）

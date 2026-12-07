@@ -305,7 +305,7 @@ private fun SettingsHome(
             )
         }
         Text(
-            text = "どちらも匿名で送れます。送った内容は開発者が確認してデータに反映します。" +
+            text = "メッセージと店舗の申請は匿名で送れます。送った内容は開発者が確認してデータに反映します。" +
                 "スレッドは端末に保存され、開発者の返信をこのアプリで読めます。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
