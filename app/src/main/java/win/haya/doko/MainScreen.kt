@@ -197,9 +197,18 @@ internal fun MainScreen(
                     onClose = { screen = AppScreen.Main }
                 )
 
-                AppScreen.Tutorial -> TutorialPage(
-                    onClose = { screen = AppScreen.Main }
-                )
+                AppScreen.Tutorial -> {
+                    // 最後のページで、いま表示している店舗をお気に入りに登録できるようにする
+                    val tutorialShop = viewModel.displayShop.value
+                    TutorialPage(
+                        onClose = { screen = AppScreen.Main },
+                        shop = tutorialShop,
+                        isFavorite = tutorialShop?.let { shop ->
+                            viewModel.favoriteLookup.value.contains(shop.name, shop.coordinates)
+                        } == true,
+                        onFavoriteRequest = requestFavorite
+                    )
+                }
             }
         }
     }
@@ -208,13 +217,20 @@ internal fun MainScreen(
     val promptChain = promptShop?.let { viewModel.chainOf(it) }
     if (promptShop != null && promptChain != null) {
         val branchCount = viewModel.chainShopCount(promptChain)
+        // すでに登録済みなら「外す」確認にする（☆ は同じダイアログで登録と解除を兼ねる）
+        val promptRegistered = viewModel.favoriteLookup.value
+            .contains(promptShop.name, promptShop.coordinates)
         AlertDialog(
             onDismissRequest = { favoritePrompt = null },
-            title = { Text("お気に入りに登録") },
+            title = { Text(if (promptRegistered) "お気に入りから外す" else "お気に入りに登録") },
             text = {
                 Text(
-                    "$promptChain はチェーン店です。系列店すべて（$branchCount 店舗）をまとめて登録しますか？" +
-                        "\n\nまとめて登録すると、現在地から一番近い系列店が自動で表示されます。"
+                    if (promptRegistered) {
+                        "$promptChain はチェーン店です。系列店すべて（$branchCount 店舗）をまとめて外しますか？"
+                    } else {
+                        "$promptChain はチェーン店です。系列店すべて（$branchCount 店舗）をまとめて登録しますか？" +
+                            "\n\nまとめて登録すると、現在地から一番近い系列店が自動で表示されます。"
+                    }
                 )
             },
             confirmButton = {

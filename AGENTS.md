@@ -109,7 +109,7 @@
 初回起動と設定から、使い方と必要な権限を案内する。
 
 - `TutorialPage`（`AppScreen.Tutorial`）— **1 ページ 1 テーマのステッパー**（`HorizontalPager`）
-  - ページ: 使い方 → 正確な位置情報 → 通知 → 不明なアプリのインストール（GitHub 版のみ）→ まとめ
+  - ページ: 使い方 → 正確な位置情報 → 通知 → 不明なアプリのインストール（GitHub 版のみ）→ まとめ → お気に入りを試す
   - 上部に「n / 全ページ」と `LinearProgressIndicator`、下部に「戻る」と主要ボタン
   - 権限ページの主要ボタンは「許可する」（許可済みなら「次へ」）。位置情報・通知のページだけ
     下に「あとで / 設定を開く」を出す（不明なアプリのインストールは「許可する」だけ。
@@ -118,6 +118,12 @@
     戻ってきたときは送り直さない（`scope.launch` で動かして `LaunchedEffect` の再起動に中断されないようにする）
   - それぞれのページに「なぜ必要か」を書き、まとめページで許可状況を一覧する。
     まとめページには「不具合や機能の要望などはメッセージから」の案内も置く
+  - **最後のページは「試しにお気に入りの店舗を登録してみよう！」**。ホームに出ている店舗
+    （`viewModel.displayShop`）をカードで見せ、その場で登録できる。登録済みなら「登録済み」と出して
+    「はじめる」だけにする。登録したかどうかは `favoriteRegistered` で覚え、すでに登録済みだった場合は
+    文言を変える（「すでにお気に入りに入っています」）
+  - 呼び出し側（`MainScreen`）が `shop` / `isFavorite`（`viewModel.favoriteLookup`）/ `onFavoriteRequest` を渡す。
+    チェーン店の系列店ダイアログは `MainScreen` 側の `favoritePrompt` が上に出る
 - 権限の状態は `ON_RESUME` のたびに取り直す（設定画面から戻ったときに追従させる）
 - 不明なアプリのインストールは `BuildConfig.SELF_UPDATE_ENABLED`（GitHub 版）のときだけ出す。
   判定と設定画面の起動は `UpdateChecker.canInstallPackages` / `openInstallPermissionSettings`
@@ -180,7 +186,8 @@
   - `AppSettings` ではなく `FavoriteStore.isFavoriteFirst`（既定 true）に保存する
   - 切り替えは設定 >「お気に入りを優先」スイッチ（`SettingsPage` の `SettingsHome`）
   - 近い店舗リストのタップは地図アプリではなく `selectShop`（表示の切り替え）。店舗ごとの操作はホームの ☆ と「⋮」メニューに集約
-- 系列店の一括登録は、☆を押したときに `AlertDialog` で「系列店すべて / この店舗のみ」を選ばせる（`MainScreen.favoritePrompt`）
+- 系列店の一括登録は、☆を押したときに `AlertDialog` で「系列店すべて / この店舗のみ」を選ばせる（`MainScreen.favoritePrompt`）。
+  すでに登録済みなら同じダイアログを「お気に入りから外す」の文言で出す（`FavoriteLookup.contains` で判定）
 - `FavoritesPage` はお気に入り一覧（近い系列店の距離つき、削除、ホーム表示への切り替え）
 
 ## 実装済み: Maps ページ
