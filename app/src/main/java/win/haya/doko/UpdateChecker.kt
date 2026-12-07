@@ -14,6 +14,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
 internal data class ReleaseInfo(
@@ -29,6 +30,22 @@ internal object UpdateChecker {
 
     /** ダウンロードする APK の上限サイズ（壊れた応答や過大なファイル対策）。 */
     private const val MAX_APK_BYTES = 200 * 1024 * 1024
+
+    /** APK を配布してよいホスト（GitHub Releases のリダイレクト先を含む）。 */
+    private val ALLOWED_DOWNLOAD_HOSTS = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+    )
+
+    /** 想定外のホストから APK を落とさない。 */
+    private fun requireTrustedDownloadUrl(url: String): String {
+        val host = runCatching { URI(url).host }.getOrNull().orEmpty().lowercase()
+        if (URI(url).scheme != "https" || host !in ALLOWED_DOWNLOAD_HOSTS) {
+            throw RuntimeException("配布元が想定と違うため、更新を中止しました")
+        }
+        return url
+    }
 
     suspend fun checkForUpdate(context: Context): ReleaseInfo? = withContext(Dispatchers.IO) {
         // F-Droid 版（foss）ではアプリ内アップデートを行わない
@@ -59,7 +76,7 @@ internal object UpdateChecker {
                 val asset = assets.getJSONObject(i)
                 val name = asset.getString("name")
                 if (name.endsWith(".apk", ignoreCase = true)) {
-                    asset.getString("browser_download_url")
+                    requireTrustedDownloadUrl(asset.getString("browser_download_url"))
                 } else null
             } ?: throw RuntimeException("APK アセットが見つかりません")
 
@@ -82,7 +99,8 @@ internal object UpdateChecker {
         val outputFile = File(outputDir, "update.apk")
         outputFile.delete()
 
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = URL(requireTrustedDownloadUrl(url)).openConnection() as
+            HttpURLConnection
         connection.apply {
             requestMethod = "GET"
             connectTimeout = 30_000

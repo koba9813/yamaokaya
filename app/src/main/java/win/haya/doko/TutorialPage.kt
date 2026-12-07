@@ -125,9 +125,9 @@ internal fun TutorialPage(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { refreshTick++ }
 
+    // おおよその位置情報だけ許可された場合も、距離と方角は出せる（LocationUtils と同じ判定）
     val locationGranted = remember(refreshTick) {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
+        hasLocationPermission(context)
     }
     val notificationGranted = remember(refreshTick) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

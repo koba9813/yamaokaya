@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -189,6 +190,18 @@ class BackupManagerTest {
         val uri = writeZip("no-settings.zip", listOf("manifest.json" to manifestJson()))
 
         assertNull(runBlocking { BackupManager.import(context, uri) }.importedSettings)
+    }
+
+    @Test
+    fun import_rejectsZipWithTooManyEntries() {
+        // 大量のエントリーで読み込みを長引かせられないよう、件数で打ち切る
+        val entries = (1..100).map { index -> "entry-$index.bin" to ByteArray(1) }
+        val uri = writeZip("many-entries.zip", entries + ("manifest.json" to manifestJson()))
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { BackupManager.import(context, uri) }
+        }
+        assertTrue(error.message.orEmpty().contains("不正なデータ"))
     }
 
     @Test

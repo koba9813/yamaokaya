@@ -42,6 +42,10 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+# 画素数の上限。バイト数だけの制限では、単色の巨大 PNG で数百 MB を確保させられる。
+MAX_IMAGE_PIXELS = 30_000_000
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 from webauthn import (
     generate_authentication_options,
     generate_registration_options,
@@ -266,6 +270,9 @@ def encode_image(raw: bytes) -> tuple[bytes, bytes, int, int]:
         raise ApiError(415, "JPEG または PNG を送ってください")
     try:
         with Image.open(io.BytesIO(raw)) as source:
+            pixel_count = source.size[0] * source.size[1]
+            if pixel_count > MAX_IMAGE_PIXELS:
+                raise ApiError(413, "画像の解像度が大きすぎます")
             source.load()
             image = ImageOps.exif_transpose(source)
             if image.mode not in ("RGB", "L"):
@@ -282,6 +289,11 @@ def encode_image(raw: bytes) -> tuple[bytes, bytes, int, int]:
         raise ApiError(415, "画像として読み取れませんでした") from None
     except Image.DecompressionBombError:
         raise ApiError(413, "画像が大きすぎます") from None
+    except ApiError:
+        raise
+    except OSError:
+        # 途中で切れた JPEG などは Pillow が OSError を投げる
+        raise ApiError(415, "画像として読み取れませんでした") from None
     return full.getvalue(), thumb.getvalue(), width, height
 
 
@@ -291,6 +303,8 @@ def encode_image(raw: bytes) -> tuple[bytes, bytes, int, int]:
 class Handler(BaseHTTPRequestHandler):
     server_version = "Susutter/1.0"
     protocol_version = "HTTP/1.1"
+    # 何も送ってこない接続をぶら下げられ続けないようにする
+    timeout = 15
 
     # --- ルーティング ---------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802
@@ -783,7 +797,9 @@ class Handler(BaseHTTPRequestHandler):
         return path.rstrip("/") or "/", parse_qs(query)
 
     def client_ip(self) -> str:
-        forwarded = self.headers.get("CF-Connecting-IP", "") or self.headers.get("X-Forwarded-For", "")
+        # X-Forwarded-For はクライアントが自由に付けられるため参照しない。
+        # Cloudflare Tunnel 経由なら CF-Connecting-IP がプロキシの付ける値になる。
+        forwarded = self.headers.get("CF-Connecting-IP", "")
         if forwarded:
             return forwarded.split(",")[0].strip()
         return self.client_address[0]

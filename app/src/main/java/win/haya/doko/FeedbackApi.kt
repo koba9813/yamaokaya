@@ -5,6 +5,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -63,7 +65,18 @@ internal object FeedbackApi {
 
     private const val TIMEOUT_MS = 15_000
 
-    fun threadUrl(threadId: String): String = "$baseUrl/api/v1/threads/$threadId"
+    /** 応答の上限。壊れた応答でメモリを食い潰さないため。 */
+    private const val MAX_RESPONSE_BYTES = 1024 * 1024
+
+    /** サーバーが返すスレッド ID の形（URL のパスに混ぜるため、記号は許可しない）。 */
+    private val THREAD_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
+
+    fun threadUrl(threadId: String): String {
+        if (!THREAD_ID_PATTERN.matches(threadId)) {
+            throw FeedbackException("メッセージを開けませんでした。もう一度お試しください。")
+        }
+        return "$baseUrl/api/v1/threads/$threadId"
+    }
 
     suspend fun createThread(
         category: FeedbackCategory,
@@ -118,6 +131,8 @@ internal object FeedbackApi {
             requestMethod = method
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
+            // Authorization 付きのリクエストで 30x を追うと、トークンが別ホストへ渡る恐れがある
+            instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
             if (payload != null) {
@@ -135,7 +150,7 @@ internal object FeedbackApi {
 
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val body = stream?.use { readLimited(it) }.orEmpty()
 
             if (status !in 200..299) {
                 throw FeedbackException(errorMessageOf(body, status))
@@ -154,6 +169,20 @@ internal object FeedbackApi {
     }
 
     /** サーバーが返す `{"error": "..."}` を取り出す。無ければステータスコードを示す。 */
+    private fun readLimited(stream: InputStream): String {
+        val buffer = ByteArrayOutputStream()
+        val chunk = ByteArray(8192)
+        while (true) {
+            val read = stream.read(chunk)
+            if (read == -1) break
+            buffer.write(chunk, 0, read)
+            if (buffer.size() > MAX_RESPONSE_BYTES) {
+                throw FeedbackException("サーバーの応答が大きすぎます。")
+            }
+        }
+        return buffer.toString(Charsets.UTF_8.name())
+    }
+
     internal fun errorMessageOf(body: String, status: Int): String {
         val detail = try {
             JSONObject(body).optString("error", "")

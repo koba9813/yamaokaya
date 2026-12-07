@@ -162,11 +162,13 @@ internal object WidgetUpdater {
         val minHeightDp = (minHeightRaw / density).toInt()
         val maxHeightDp = (maxHeightRaw / density).toInt()
 
-        android.util.Log.d(
-            "RamenWidget",
-            "sizes raw/minW=$minWidthRaw maxW=$maxWidthRaw minH=$minHeightRaw maxH=$maxHeightRaw " +
-                "dp/minW=$minWidthDp maxW=$maxWidthDp minH=$minHeightDp maxH=$maxHeightDp"
-        )
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "RamenWidget",
+                "sizes raw/minW=$minWidthRaw maxW=$maxWidthRaw minH=$minHeightRaw maxH=$maxHeightRaw " +
+                    "dp/minW=$minWidthDp maxW=$maxWidthDp minH=$minHeightDp maxH=$maxHeightDp"
+            )
+        }
 
         val isTall = (minHeightRaw >= 180 || maxHeightRaw >= 220 ||
             minHeightDp >= 120 || maxHeightDp >= 140) &&

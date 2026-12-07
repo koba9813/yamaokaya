@@ -133,6 +133,24 @@ def admin_sign(expires: str) -> str:
     ).hexdigest()
 
 
+def password_matches(candidate: str, expected: str) -> bool:
+    """パスワードを定数時間で比較する（compare_digest は非 ASCII の str を受け付けない）。"""
+    if not expected:
+        return False
+    return hmac.compare_digest(
+        hashlib.sha256(candidate.encode("utf-8")).digest(),
+        hashlib.sha256(expected.encode("utf-8")).digest(),
+    )
+
+
+def tsv_field(value: str) -> str:
+    """TSV の 1 列として安全な文字列にする（タブ・改行の混入と数式注入を防ぐ）。"""
+    text = re.sub(r"[\t\r\n]+", " ", value or "").strip()
+    if text[:1] in ("=", "+", "-", "@"):
+        text = "'" + text
+    return text
+
+
 def admin_session_token() -> str:
     expires = str(int(time.time()) + ADMIN_SESSION_SECONDS)
     return f"{expires}.{admin_sign(expires)}"
@@ -224,6 +242,8 @@ def check_rate_limit(client_ip: str) -> None:
 class Handler(BaseHTTPRequestHandler):
     server_version = "RamenFeedback/1.0"
     protocol_version = "HTTP/1.1"
+    # 何も送ってこない接続をぶら下げられ続けないようにする
+    timeout = 15
 
     # --- ルーティング -------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler の規約
@@ -393,7 +413,7 @@ class Handler(BaseHTTPRequestHandler):
         check_admin_login_rate(self.client_ip())
         payload = self.read_json()
         password = payload.get("password")
-        if not isinstance(password, str) or not hmac.compare_digest(password, ADMIN_PASSWORD):
+        if not isinstance(password, str) or not password_matches(password, ADMIN_PASSWORD):
             raise ApiError(401, "パスワードが違います")
         attributes = [
             f"{ADMIN_COOKIE}={admin_session_token()}",
@@ -402,7 +422,8 @@ class Handler(BaseHTTPRequestHandler):
             "SameSite=Strict",
             f"Max-Age={ADMIN_SESSION_SECONDS}",
         ]
-        if self.headers.get("X-Forwarded-Proto", "").lower() == "https":
+        # 本番はトンネル越しの HTTPS。平文で動かす検証時だけ RAMEN_COOKIE_INSECURE=1 にする
+        if os.environ.get("RAMEN_COOKIE_INSECURE", "") != "1":
             attributes.append("Secure")
         self.send_json(200, {"ok": True}, cookies=["; ".join(attributes)])
 
@@ -552,7 +573,8 @@ class Handler(BaseHTTPRequestHandler):
                 " AND lat IS NOT NULL AND lon IS NOT NULL ORDER BY created_at"
             ).fetchall()
         lines = [
-            f"{row['lat']:.5f}\t{row['lon']:.5f}\t{row['shop_name']}\t{row['category'] or 'その他'}"
+            f"{row['lat']:.5f}\t{row['lon']:.5f}\t{tsv_field(row['shop_name'])}"
+            f"\t{tsv_field(row['category'] or 'その他')}"
             for row in rows
         ]
         body = ("\n".join(lines) + "\n" if lines else "").encode("utf-8")
@@ -592,7 +614,9 @@ class Handler(BaseHTTPRequestHandler):
         return token
 
     def client_ip(self) -> str:
-        forwarded = self.headers.get("X-Forwarded-For", "")
+        # X-Forwarded-For はクライアントが自由に付けられるため参照しない。
+        # Cloudflare Tunnel 経由なら CF-Connecting-IP がプロキシの付ける値になる。
+        forwarded = self.headers.get("CF-Connecting-IP", "")
         if forwarded:
             return forwarded.split(",")[0].strip()
         return self.client_address[0]
@@ -601,7 +625,10 @@ class Handler(BaseHTTPRequestHandler):
         length_header = self.headers.get("Content-Length")
         if length_header is None:
             raise ApiError(411, "Content-Length required")
-        length = int(length_header)
+        try:
+            length = int(length_header)
+        except ValueError:
+            raise ApiError(400, "Content-Length が不正です") from None
         if length <= 0 or length > MAX_BODY_BYTES:
             raise ApiError(413, "リクエストが大きすぎます")
         raw = self.rfile.read(length)
@@ -619,9 +646,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        if not self.path.startswith("/admin"):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         for cookie in cookies or []:
             self.send_header("Set-Cookie", cookie)
         self.end_headers()
@@ -629,9 +657,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        if not self.path.startswith("/admin"):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Content-Length", "0")
         self.end_headers()
 

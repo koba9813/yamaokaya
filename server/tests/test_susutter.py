@@ -410,6 +410,30 @@ class SusutterTestCase(unittest.TestCase):
         )
         self.assertEqual(status, 415, body)
 
+    def test_oversized_image_pixels_are_rejected(self) -> None:
+        """画素数が上限を超える画像は 413 で弾く（バイト数が少なくても通さない）。"""
+        token, _ = self.register("画素上限")
+        status, payload = self.call(
+            "POST", "/api/v1/posts", {"shop_name": "画素検査店"}, token=token
+        )
+        post_id = payload["post_id"]
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (20, 20), (200, 30, 30)).save(buffer, format="PNG")
+
+        original = self.api.MAX_IMAGE_PIXELS
+        self.api.MAX_IMAGE_PIXELS = 100
+        try:
+            status, body = self.call(
+                "POST",
+                f"/api/v1/posts/{post_id}/image",
+                raw=buffer.getvalue(),
+                content_type="image/png",
+                token=token,
+            )
+        finally:
+            self.api.MAX_IMAGE_PIXELS = original
+        self.assertEqual(status, 413, body)
     def test_caption_and_shop_validation(self) -> None:
         token, _ = self.register("入力検証")
         status, _ = self.call(

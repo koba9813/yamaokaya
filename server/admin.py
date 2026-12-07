@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ramen_feedback_api import connect, init_db, now_iso  # noqa: E402
+from ramen_feedback_api import connect, init_db, now_iso, tsv_field  # noqa: E402
 
 CATEGORY_LABELS = {"bug": "不具合", "idea": "アイデア", "other": "その他"}
 KIND_LABELS = {"new_shop": "マップにない店舗", "wrong_info": "情報の誤り", "closed": "閉店"}
@@ -140,7 +140,8 @@ def export_reports(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     existing = path.read_text(encoding="utf-8") if path.exists() else ""
     lines = [
-        f"{row['lat']:.5f}\t{row['lon']:.5f}\t{row['shop_name']}\t{row['category'] or 'その他'}"
+        f"{row['lat']:.5f}\t{row['lon']:.5f}\t{tsv_field(row['shop_name'])}"
+        f"\t{tsv_field(row['category'] or 'その他')}"
         for row in rows
         if f"\t{row['shop_name']}\t" not in existing
     ]

@@ -11,7 +11,12 @@
 /build
 /captures
 *.jks
+*.keystore
 *.crt
+*.pem
+.env
+*.db
+server/media/
 app/release/
 .externalNativeBuild
 .cxx

@@ -284,6 +284,28 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
 - トークンは `secrets.token_urlsafe(32)` を返し、DB には SHA-256 のみ保存（30 日）。challenge は DB に単回使用・5 分
 - テスト: `server/tests/test_susutter.py`（自前のソフト認証器で ES256 を署名し、改ざん・リプレイ・重複・403 まで検証）
 
+## セキュリティ上の決まり
+
+- **認証情報（Bearer）は自分のサーバーにしか付けない**
+  - `SusutterApi.mediaUrl` は相対パス（`/media/..`）と同一ホストの https URL だけを受け付ける。
+    別ホストの URL を返すと画像取得の `Authorization` がそのまま漏れる
+  - 画像ローダ（Coil）のインターセプタも `request.url.host == SusutterApi.baseHost` のときだけヘッダを付ける
+  - `FeedbackApi` / `SusutterApi` は `instanceFollowRedirects = false`（30x は失敗扱い）。
+    トークン付きリクエストの転送先はクライアントから検証できないため
+- **応答はサイズ上限つきで読む**（`readLimited` / `MAX_RESPONSE_BYTES` = 1MB）。壊れた応答でメモリを食い潰さない
+- **サーバーが返す ID はパスに埋める前に形を検証する**（`FeedbackApi.THREAD_ID_PATTERN` = `[A-Za-z0-9_-]{1,64}`）
+- **アプリ内アップデートの APK は GitHub の配布ホストのみ許可**（`UpdateChecker.ALLOWED_DOWNLOAD_HOSTS`）。
+  インストール時の最終防衛は OS の署名検証
+- **疑似乱数・比較**: 管理パスワードの照合は SHA-256 同士の `hmac.compare_digest`
+  （`compare_digest` は非 ASCII の str を受け付けない）。管理 Cookie は常に `Secure` + `HttpOnly` + `SameSite=Strict`
+  （平文で動かす検証時だけ `RAMEN_COOKIE_INSECURE=1`）
+- **レート制限のキーは `CF-Connecting-IP` のみ**。`X-Forwarded-For` はクライアントが付けられるので参照しない
+- **画像はバイト数と画素数の両方で制限**（`MAX_IMAGE_BYTES` / `MAX_IMAGE_PIXELS` = 30Mpx）。
+  バイト数だけだと単色の巨大 PNG ですり抜ける
+- **ZIP（バックアップ）はエントリー数・1 エントリーのサイズ・読み飛ばす量のすべてに上限**を置く
+- `ACCESS_BACKGROUND_LOCATION` は宣言しない（位置情報は前面サービスの中だけで使う）
+- 依存の追加は `server/README.md` の手順に従い、`server/` には秘密情報（`.env` / `*.pem` / DB / 画像）を置かない
+
 ## 実装済み: 上級者向け（サーバー接続診断）
 
 - 設定 >「上級者向け」>「サーバーとの接続状況」で、アプリが使うサーバーに繋がるかを確認できる
@@ -405,7 +427,8 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
   - **管理画面**: `https://ramen-api.haya.win/admin`（`server/admin_ui.html`）。ブラウザだけで返信・終了・申請の処理ができる
     - 認証は `RAMEN_ADMIN_PASSWORD` を鍵にした HMAC Cookie（12 時間）。未設定なら `/admin` は 404
     - パスワードはリポジトリに置かない。自宅鯖の `~/.config/ramen-feedback.env`（600）にあり、ユニットが `EnvironmentFile=-%h/.config/ramen-feedback.env` で読む
-    - ローカルの控えは `C:\Users\user\.yamaokaya\ramen-admin-password.txt`
+    - ローカルの控えはリポジトリ外（開発機のユーザーフォルダー直下の隠しフォルダー）に置く
+      値はリポジトリにも AGENTS.md にも書かない
     - 申請は「対応済み / 却下 / 未対応に戻す」と「TSV をダウンロード」（`/admin/api/reports.tsv`）
   - CLI の `admin.py` はバッチ処理用に残している（同じ DB を直接読む）
   - 詳細は `server/README.md`
@@ -440,7 +463,7 @@ GitHub Releases から最新 APK を自動確認し、アプリ内でダウン�
   - `RELEASE_KEY_ALIAS`
   - `RELEASE_KEY_PASSWORD`
 - 実際の値はリポジトリ外の `C:\Users\user\.yamaokaya\keystore.properties` に保存済み（keystore: `release.keystore`、alias: `yamaokaya`）
-- `.gitignore` で `*.jks`, `*.crt`, `app/release/` は無視されています
+- `.gitignore` で `*.jks` / `*.keystore` / `*.crt` / `*.pem` / `.env` / `*.db` / `server/media/` / `app/release/` を無視しています
 
 ### リリース手順（例: V.beta4.0）
 

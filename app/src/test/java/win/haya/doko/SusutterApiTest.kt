@@ -55,8 +55,16 @@ class SusutterApiTest {
     }
 
     @Test
-    fun mediaUrl_keepsAbsoluteUrl() {
-        val absolute = "https://example.com/media/12.jpg"
+    fun mediaUrl_rejectsOtherHosts() {
+        // 別ホストの絶対 URL を通すと、画像取得の Bearer ヘッダがそのまま渡ってしまう
+        assertEquals("", SusutterApi.mediaUrl("https://example.com/media/12.jpg"))
+        assertEquals("", SusutterApi.mediaUrl("http://susutter.haya.win/media/12.jpg"))
+        assertEquals("", SusutterApi.mediaUrl("//example.com/media/12.jpg"))
+    }
+
+    @Test
+    fun mediaUrl_keepsAbsoluteUrlOnTheSameHost() {
+        val absolute = "https://${SusutterApi.baseHost}/media/12.jpg"
 
         assertEquals(absolute, SusutterApi.mediaUrl(absolute))
     }

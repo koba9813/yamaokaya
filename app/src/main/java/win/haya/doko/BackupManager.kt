@@ -36,6 +36,12 @@ private const val MAX_JSON_ENTRY_BYTES = 8 * 1024 * 1024
 /** 読み飛ばすエントリーの上限。 */
 private const val MAX_SKIPPED_ENTRY_BYTES = 32 * 1024 * 1024
 
+/** 読み込むエントリー数の上限（大量の空エントリーで時間を消費させないため）。 */
+private const val MAX_ENTRIES = 64
+
+/** 上限を超えるデータを含む ZIP を読み込んだときのメッセージ。 */
+private const val BROKEN_BACKUP_MESSAGE = "バックアップファイルに不正なデータが含まれています"
+
 /** バックアップの概要。読み込み前の内容確認にも使う。 */
 internal data class BackupManifest(
     val formatVersion: Int,
@@ -104,7 +110,12 @@ internal object BackupManager {
         withContext(Dispatchers.IO) {
             openZip(context, source) { zip ->
                 var entry = zip.nextEntry
+                var entryCount = 0
                 while (entry != null) {
+                    entryCount++
+                    if (entryCount > MAX_ENTRIES) {
+                        throw IllegalStateException(BROKEN_BACKUP_MESSAGE)
+                    }
                     if (entry.name.replace('\\', '/') == ENTRY_MANIFEST) {
                         return@openZip parseManifest(zip.readTextEntry(MAX_JSON_ENTRY_BYTES))
                     }
@@ -123,7 +134,12 @@ internal object BackupManager {
 
             openZip(context, source) { zip ->
                 var entry = zip.nextEntry
+                var entryCount = 0
                 while (entry != null) {
+                    entryCount++
+                    if (entryCount > MAX_ENTRIES) {
+                        throw IllegalStateException(BROKEN_BACKUP_MESSAGE)
+                    }
                     when (entry.name.replace('\\', '/')) {
                         ENTRY_MANIFEST ->
                             manifest = parseManifest(zip.readTextEntry(MAX_JSON_ENTRY_BYTES))
@@ -182,7 +198,7 @@ internal object BackupManager {
             if (read < 0) break
             total += read
             if (total > limitBytes) {
-                throw IllegalStateException("バックアップファイルに不正なデータが含まれています")
+                throw IllegalStateException(BROKEN_BACKUP_MESSAGE)
             }
         }
     }

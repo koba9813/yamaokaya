@@ -48,7 +48,12 @@ class ApiTestCase(unittest.TestCase):
         cls.temp_dir.cleanup()
 
     def request(
-        self, method: str, path: str, payload: dict | None = None, token: str | None = None
+        self,
+        method: str,
+        path: str,
+        payload: dict | None = None,
+        token: str | None = None,
+        headers: dict | None = None,
     ) -> tuple[int, dict]:
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
         request = urllib.request.Request(self.base_url + path, data=data, method=method)
@@ -56,6 +61,8 @@ class ApiTestCase(unittest.TestCase):
             request.add_header("Content-Type", "application/json")
         if token:
             request.add_header("Authorization", f"Bearer {token}")
+        for key, value in (headers or {}).items():
+            request.add_header(key, value)
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 return response.status, json.loads(response.read().decode("utf-8"))
@@ -315,6 +322,80 @@ class ApiTestCase(unittest.TestCase):
             "GET", "/admin/api/reports?status=bogus", headers={"Cookie": cookie}
         )
         self.assertEqual(status, 400)
+
+    def test_rate_limit_cannot_be_bypassed_with_forwarded_for_header(self) -> None:
+        """X-Forwarded-For を詐称してもレート制限を回避できない。"""
+        original = self.api.RATE_LIMIT_PER_MINUTE
+        self.api.RATE_LIMIT_PER_MINUTE = 1
+        try:
+            self.api._rate_buckets.clear()
+            first, _ = self.request("POST", "/api/v1/threads", {"category": "other", "body": "1 通目"})
+            forwarded = self.request(
+                "POST",
+                "/api/v1/threads",
+                {"category": "other", "body": "2 通目"},
+                headers={"X-Forwarded-For": "198.51.100.9"},
+            )
+            self.assertEqual(first, 201)
+            self.assertEqual(forwarded[0], 429)
+        finally:
+            self.api.RATE_LIMIT_PER_MINUTE = original
+            self.api._rate_buckets.clear()
+
+    def test_admin_login_accepts_non_ascii_password(self) -> None:
+        """非 ASCII のパスワードでも 500 にならずにログインできる。"""
+        original = self.api.ADMIN_PASSWORD
+        self.api.ADMIN_PASSWORD = "ぱすわーど"
+        try:
+            status, _, body = self.request_raw(
+                "POST", "/admin/api/login", {"password": "ぱすわーど"}
+            )
+            self.assertEqual(status, 200, body)
+            status, _, _ = self.request_raw("POST", "/admin/api/login", {"password": "ちがう"})
+            self.assertEqual(status, 401)
+        finally:
+            self.api.ADMIN_PASSWORD = original
+
+    def test_admin_cookie_is_secure(self) -> None:
+        """管理 Cookie には常に Secure が付く。"""
+        status, headers, body = self.request_raw(
+            "POST", "/admin/api/login", {"password": "test-password"}
+        )
+        self.assertEqual(status, 200, body)
+        self.assertIn("Secure", headers.get("Set-Cookie", ""))
+        self.assertIn("HttpOnly", headers.get("Set-Cookie", ""))
+
+    def test_admin_response_has_no_cors_header(self) -> None:
+        cookie = self.admin_login()
+        status, headers, _ = self.request_raw(
+            "GET", "/admin/api/session", headers={"Cookie": cookie}
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(headers.get("Access-Control-Allow-Origin"))
+
+    def test_report_tsv_escapes_tabs_and_formulas(self) -> None:
+        """申請の店名にタブ・改行・数式が入っても TSV が壊れない。"""
+        status, _ = self.request(
+            "POST",
+            "/api/v1/shop-reports",
+            {
+                "kind": "new_shop",
+                "shop_name": "=1+1\t改行\n入り",
+                "category": "その他",
+                "lat": 35.0,
+                "lon": 139.0,
+                "app_version": "V.beta4.0",
+            },
+        )
+        self.assertEqual(status, 201)
+        cookie = self.admin_login()
+        status, headers, body = self.request_raw(
+            "GET", "/admin/api/reports.tsv", headers={"Cookie": cookie}
+        )
+        self.assertEqual(status, 200)
+        line = [row for row in body.splitlines() if "35.00000" in row][0]
+        self.assertEqual(len(line.split("\t")), 4)
+        self.assertIn("'=1+1 改行 入り", line)
 
     def test_rate_limit(self) -> None:
         original = self.api.RATE_LIMIT_PER_MINUTE

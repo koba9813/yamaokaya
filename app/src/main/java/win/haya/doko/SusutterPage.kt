@@ -110,17 +110,22 @@ internal fun SusutterPage(
 
     // 画像は Bearer 付きで取りに行く
     val imageLoader = remember(token) {
+        val baseHost = SusutterApi.baseHost
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val current = token
-                val request = if (current.isNullOrBlank()) {
-                    chain.request()
+                val request = chain.request()
+                // トークンは Susutter のサーバーにだけ付ける（別ホストの画像 URL に漏らさない）
+                val authorized = if (current.isNullOrBlank() ||
+                    !request.url.host.equals(baseHost, ignoreCase = true)
+                ) {
+                    request
                 } else {
-                    chain.request().newBuilder()
+                    request.newBuilder()
                         .header("Authorization", "Bearer $current")
                         .build()
                 }
-                chain.proceed(request)
+                chain.proceed(authorized)
             }
             .build()
         ImageLoader.Builder(context)
@@ -833,7 +838,7 @@ private fun SusutterCompose(
  * 大きすぎる写真だけ縮小し、それ以外はそのまま送る（サーバー側で 1 回だけ再エンコードする）。
  */
 private fun prepareImageBytes(context: Context, uri: Uri): ByteArray {
-    val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    val raw = context.contentResolver.openInputStream(uri)?.use { readImageLimited(it) }
         ?: error("写真を読み込めませんでした")
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(raw, 0, raw.size, options)
@@ -858,6 +863,24 @@ private fun prepareImageBytes(context: Context, uri: Uri): ByteArray {
     val out = ByteArrayOutputStream()
     scaled.compress(Bitmap.CompressFormat.JPEG, 92, out)
     return out.toByteArray()
+}
+
+/** 端末から読む写真の上限。細工したファイルや巨大な画像でメモリを食い潰さないため。 */
+private const val MAX_PICKED_IMAGE_BYTES = 40 * 1024 * 1024
+
+/** 上限を超えたら読み込みを打ち切る（超過ぶんはメモリに載せない）。 */
+private fun readImageLimited(stream: java.io.InputStream): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val read = stream.read(buffer)
+        if (read < 0) break
+        if (output.size() + read > MAX_PICKED_IMAGE_BYTES) {
+            error("写真のファイルサイズが大きすぎます。別の写真を選んでください")
+        }
+        output.write(buffer, 0, read)
+    }
+    return output.toByteArray()
 }
 
 private val susutterParser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {

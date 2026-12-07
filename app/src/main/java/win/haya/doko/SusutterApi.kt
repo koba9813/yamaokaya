@@ -4,7 +4,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
 /** Susutter の通信エラー。そのまま画面に出せるメッセージを持つ。 */
@@ -46,10 +49,27 @@ internal object SusutterApi {
 
     val baseUrl: String = BuildConfig.SUSUTTER_BASE_URL.trimEnd('/')
 
+    /** Bearer を付けてよいホスト。画像 URL の検証にも使う。 */
+    val baseHost: String = runCatching { URI(baseUrl).host }.getOrNull().orEmpty()
+
     private const val TIMEOUT_MS = 20_000
 
-    fun mediaUrl(path: String): String =
-        if (path.startsWith("http")) path else baseUrl + path
+    /** 応答の上限。壊れた応答でメモリを食い潰さないため。 */
+    private const val MAX_RESPONSE_BYTES = 1024 * 1024
+
+    /**
+     * 画像の URL。API が返す相対パス（`/media/12.jpg`）だけを受け付ける。
+     * 別ホストの絶対 URL をそのまま使うと、画像取得の Bearer ヘッダがそのまま渡ってしまう。
+     */
+    fun mediaUrl(path: String): String {
+        val trimmed = path.trim()
+        if (trimmed.isEmpty()) return ""
+        // 先頭が「//」のものはプロトコル相対 URL（別ホスト）なので通さない
+        if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return baseUrl + trimmed
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return ""
+        val sameHost = uri.host?.equals(baseHost, ignoreCase = true) == true
+        return if (uri.scheme == "https" && sameHost) trimmed else ""
+    }
 
     suspend fun registerOptions(displayName: String): Pair<String, String> =
         withContext(Dispatchers.IO) {
@@ -195,6 +215,8 @@ internal object SusutterApi {
             requestMethod = method
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
+            // Authorization 付きのリクエストで 30x を追うと、トークンが別ホストへ渡る恐れがある
+            instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
             if (body != null) {
@@ -209,7 +231,7 @@ internal object SusutterApi {
             }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val responseBody = stream?.use { it.readBytes() } ?: ByteArray(0)
+            val responseBody = stream?.use { readLimited(it) } ?: ByteArray(0)
             if (status !in 200..299) {
                 throw SusutterException(errorMessageOf(String(responseBody, Charsets.UTF_8), status))
             }
@@ -226,6 +248,20 @@ internal object SusutterApi {
     }
 
     /** サーバーが返す `{"error": "..."}` を取り出す。 */
+    private fun readLimited(stream: InputStream): ByteArray {
+        val buffer = ByteArrayOutputStream()
+        val chunk = ByteArray(8192)
+        while (true) {
+            val read = stream.read(chunk)
+            if (read == -1) break
+            buffer.write(chunk, 0, read)
+            if (buffer.size() > MAX_RESPONSE_BYTES) {
+                throw SusutterException("サーバーの応答が大きすぎます。")
+            }
+        }
+        return buffer.toByteArray()
+    }
+
     internal fun errorMessageOf(body: String, status: Int): String {
         val detail = runCatching { JSONObject(body).optString("error", "") }.getOrDefault("")
         return when {
