@@ -23,3 +23,6 @@ web/.wrangler/
 __pycache__/
 *.pyc
 tools/cache/
+
+# 作業メモ・スクリーンショット
+.scratch/
