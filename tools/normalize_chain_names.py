@@ -6,14 +6,13 @@
 アプリではチェーン店を必ず「チェーン名 支店名」（例: 山岡家 ひたちなか店）で見せたいので、
 このスクリプトで支店名を補完する。
 
-支店名は次の順で決める。
+支店名は OSM に入っている情報だけを使う。**地名からの推測はしない**（実際と違う店名になるため）。
 
 1. OSM の `branch` タグ（例: `branch=ひたちなか店`）
 2. `addr:neighbourhood` / `addr:suburb` / `addr:city` などの住所タグ（「市」は落とす）
-3. 店舗の最寄りの地名ノード（`place=quarter|suburb|city|town` など）
+3. 店名に入っている支店名（例: `ラーメンショップ桑山` → `ラーメンショップ 桑山店`）
 
-3 は「その場所にある支店」を表す推定名で、公式の支店名ではない。
-`branch` タグが入っている店舗が最も正確なので、まずそちらを使う。
+どれも無い店舗は、OSM の店名（`日高屋` など）のまま残す。
 
 使い方:
     python tools/normalize_chain_names.py            # 変更内容を表示するだけ
@@ -81,14 +80,8 @@ TAB = "\t"
 # 店舗と OSM 要素を同じ店とみなす距離。
 MATCH_DISTANCE_METERS = 60
 
-# 最寄りの地名ノードを採用する上限。これを超えると別の町の名前になる。
-LOCALITY_MAX_METERS = 3000
-
 # 支店名として扱う最大長（住所タグが長すぎるときは無視する）。
 MAX_BRANCH_LENGTH = 20
-
-LOCALITY_TYPES = ("city", "town", "suburb", "quarter", "neighbourhood", "ward", "borough")
-FINE_LOCALITY_TYPES = ("suburb", "quarter", "neighbourhood", "ward", "borough")
 
 SPACES = re.compile(r"[\s　]+")
 
@@ -304,78 +297,6 @@ def load_chain_elements() -> list[dict]:
     return elements
 
 
-def load_places() -> list[tuple[float, float, str, str]]:
-    """地名ノード（市区町村・町丁目）の一覧。地名の補完に使う。"""
-    types = "|".join(LOCALITY_TYPES)
-    query = (
-        "[out:json][timeout:180];"
-        f"area({JAPAN_AREA_ID})->.a;"
-        f'node["place"~"^({types})$"](area.a);'
-        "out tags center;"
-    )
-    payload = fetch(query, CACHE_DIR / "places.json")
-    places = []
-    for element in payload.get("elements", []):
-        tags = element.get("tags") or {}
-        name = (tags.get("name") or "").strip()
-        if not name:
-            continue
-        coordinates = element_coordinates(element)
-        if coordinates is None:
-            continue
-        places.append((coordinates[0], coordinates[1], name, tags.get("place") or ""))
-    return places
-
-
-class PlaceIndex:
-    """地名ノードを格子状に分けて、最寄りの地名を速く引くための索引。"""
-
-    # 1 マス 0.02 度（約 2km）。3km 以内を探すので ±2 マス見れば足りる。
-    CELL_DEGREES = 0.02
-    SEARCH_CELLS = 2
-
-    def __init__(self, places: list[tuple[float, float, str, str]]) -> None:
-        self.places = places
-        self.grid: dict[tuple[int, int], list[tuple[float, float, str, str]]] = {}
-        for place in places:
-            self.grid.setdefault(self.cell_of(place[0], place[1]), []).append(place)
-
-    def cell_of(self, lat: float, lon: float) -> tuple[int, int]:
-        return int(math.floor(lat / self.CELL_DEGREES)), int(
-            math.floor(lon / self.CELL_DEGREES)
-        )
-
-    def nearest(self, coordinates: tuple[float, float]) -> str | None:
-        """最寄りの地名から支店名の候補を作る。細かい地名（町丁目）を優先する。"""
-        cell_lat, cell_lon = self.cell_of(*coordinates)
-        candidates: list[tuple[float, float, str, str]] = []
-        for delta_lat in range(-self.SEARCH_CELLS, self.SEARCH_CELLS + 1):
-            for delta_lon in range(-self.SEARCH_CELLS, self.SEARCH_CELLS + 1):
-                candidates.extend(
-                    self.grid.get((cell_lat + delta_lat, cell_lon + delta_lon), ())
-                )
-        if not candidates:
-            candidates = self.places
-
-        best_fine: tuple[float, str] | None = None
-        best_coarse: tuple[float, str] | None = None
-        for lat, lon, name, place_type in candidates:
-            distance = distance_meters(coordinates, (lat, lon))
-            if distance > LOCALITY_MAX_METERS:
-                continue
-            if place_type in FINE_LOCALITY_TYPES:
-                if best_fine is None or distance < best_fine[0]:
-                    best_fine = (distance, name)
-            elif best_coarse is None or distance < best_coarse[0]:
-                best_coarse = (distance, name)
-
-        if best_fine is not None:
-            return clean_branch(best_fine[1])
-        if best_coarse is not None:
-            return clean_branch(best_coarse[1])
-        return None
-
-
 def branch_from_tags(tags: dict) -> str | None:
     branch = clean_branch(tags.get("branch") or "")
     if branch:
@@ -387,13 +308,10 @@ def branch_from_tags(tags: dict) -> str | None:
     return None
 
 
-def build_element_names(elements: list[dict], places: PlaceIndex) -> list[dict]:
-    """各 OSM 要素に、補完後の店名を持たせる。"""
+def build_element_names(elements: list[dict]) -> list[dict]:
+    """各 OSM 要素に、組み立てた店名を持たせる（OSM に情報が無ければ None）。"""
     for element in elements:
-        tags = element["tags"]
-        branch = branch_from_tags(tags)
-        if branch is None:
-            branch = places.nearest(element["coordinates"])
+        branch = branch_from_tags(element["tags"])
         core = element["name"]
         element["derived_name"] = compose_display_name(core, element["chain"], branch)
     return elements
@@ -451,7 +369,7 @@ def main() -> None:
     if arguments.offline and not (CACHE_DIR / "chain_elements.json").exists():
         print("キャッシュが無いため、OSM の取得をスキップします", file=sys.stderr)
     else:
-        elements = build_element_names(load_chain_elements(), PlaceIndex(load_places()))
+        elements = build_element_names(load_chain_elements())
 
     elements_by_chain: dict[str, list[dict]] = {}
     for element in elements:
@@ -495,7 +413,7 @@ def main() -> None:
         if not line.startswith("# チェーン店名")
     ]
     header.append(
-        "# チェーン店名: 既知のチェーンは「チェーン名 支店名」に統一（tools/normalize_chain_names.py）"
+        "# チェーン店名: 支店名が分かる店だけ「チェーン名 支店名」（tools/normalize_chain_names.py）"
     )
     write_tsv(header, rows)
     print(f"書き換えました: {OUT_PATH}", file=sys.stderr)

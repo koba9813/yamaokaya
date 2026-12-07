@@ -49,25 +49,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -266,7 +262,6 @@ private fun MainScreenBody(
     var splashFinished by rememberSaveable { mutableStateOf(false) }
     var titleMoved by rememberSaveable { mutableStateOf(false) }
     var updateState by remember { mutableStateOf<UpdateFlowState>(UpdateFlowState.Hidden) }
-    var menuOpen by remember { mutableStateOf(false) }
     var showNearby by remember { mutableStateOf(false) }
 
     // 方向表示に使うラーメン画像。タップで切り替える。
@@ -385,12 +380,11 @@ private fun MainScreenBody(
                                 }
                             }
 
-                            // よく使う地図だけを残し、残りはメニューにまとめる
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
                                     .padding(end = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 IconButton(onClick = { onNavigate(AppScreen.Maps) }) {
                                     Icon(
@@ -398,83 +392,23 @@ private fun MainScreenBody(
                                         contentDescription = "地図"
                                     )
                                 }
-                                Box {
-                                    IconButton(onClick = { menuOpen = true }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.MoreVert,
-                                            contentDescription = "メニュー"
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = menuOpen,
-                                        onDismissRequest = { menuOpen = false }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("店舗を追加") },
-                                            leadingIcon = {
-                                                Icon(Icons.Filled.Add, contentDescription = null)
-                                            },
-                                            onClick = {
-                                                menuOpen = false
-                                                onNavigate(AppScreen.AddShop(null))
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("お気に入り") },
-                                            leadingIcon = {
-                                                Icon(Icons.Filled.Star, contentDescription = null)
-                                            },
-                                            onClick = {
-                                                menuOpen = false
-                                                onNavigate(AppScreen.Favorites)
-                                            }
-                                        )
-                                        val shop = displayShop
-                                        DropdownMenuItem(
-                                            text = { Text("この店舗の情報を修正") },
-                                            leadingIcon = {
-                                                Icon(Icons.Filled.Edit, contentDescription = null)
-                                            },
-                                            enabled = shop != null,
-                                            onClick = {
-                                                menuOpen = false
-                                                shop?.let { onNavigate(AppScreen.ShopReport(it)) }
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Susutter（写真）") },
-                                            leadingIcon = {
-                                                Icon(
-                                                    Icons.Outlined.PhotoCamera,
-                                                    contentDescription = null
-                                                )
-                                            },
-                                            onClick = {
-                                                menuOpen = false
-                                                onNavigate(AppScreen.Susutter)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("情報") },
-                                            leadingIcon = {
-                                                Icon(Icons.Filled.Info, contentDescription = null)
-                                            },
-                                            onClick = {
-                                                menuOpen = false
-                                                onNavigate(AppScreen.Information)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("設定") },
-                                            leadingIcon = {
-                                                Icon(Icons.Filled.Settings, contentDescription = null)
-                                            },
-                                            onClick = {
-                                                menuOpen = false
-                                                onNavigate(AppScreen.Settings)
-                                            }
-                                        )
-                                    }
+                                IconButton(onClick = { onNavigate(AppScreen.Susutter) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AddPhotoAlternate,
+                                        contentDescription = "Susutter"
+                                    )
+                                }
+                                IconButton(onClick = { onNavigate(AppScreen.Information) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Info,
+                                        contentDescription = "情報"
+                                    )
+                                }
+                                IconButton(onClick = { onNavigate(AppScreen.Settings) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Settings,
+                                        contentDescription = "設定"
+                                    )
                                 }
                             }
                         }
@@ -551,6 +485,7 @@ private fun MainScreenBody(
                                         }
                                     },
                                     onToggleFavorite = { onFavoriteRequest(shop) },
+                                    onOpenFavorites = { onNavigate(AppScreen.Favorites) },
                                     onSelectNearest = { viewModel.selectShop(null) }
                                 )
                             }
@@ -704,6 +639,7 @@ private fun ShopContent(
     isFavorite: Boolean,
     onImageClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onOpenFavorites: () -> Unit,
     onSelectNearest: () -> Unit
 ) {
     Column(
@@ -756,19 +692,27 @@ private fun ShopContent(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(start = 40.dp)
+                    .weight(1f)
+                    .padding(start = 4.dp)
             )
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = if (isFavorite) "お気に入りから外す" else "お気に入りに登録",
-                    tint = if (isFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = if (isFavorite) "お気に入りから外す" else "お気に入りに登録",
+                        tint = if (isFavorite) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+                IconButton(onClick = onOpenFavorites) {
+                    Icon(
+                        imageVector = Icons.Filled.List,
+                        contentDescription = "お気に入り一覧"
+                    )
+                }
             }
         }
 
