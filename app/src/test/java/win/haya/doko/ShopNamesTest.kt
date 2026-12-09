@@ -11,9 +11,9 @@ class ShopNamesTest {
 
     @Test
     fun normalize_insertsSeparatorBetweenChainAndBranch() {
-        assertEquals("山岡家 ひたちなか店", ShopNames.normalize("山岡家ひたちなか店"))
-        assertEquals("山岡家 ひたちなか店", ShopNames.normalize("山岡家　ひたちなか店"))
-        assertEquals("山岡家 ひたちなか店", ShopNames.normalize("  山岡家   ひたちなか店  "))
+        assertEquals("山岡家 名古屋宝神店", ShopNames.normalize("山岡家名古屋宝神店"))
+        assertEquals("山岡家 名古屋宝神店", ShopNames.normalize("山岡家　名古屋宝神店"))
+        assertEquals("山岡家 名古屋宝神店", ShopNames.normalize("  山岡家   名古屋宝神店  "))
         assertEquals("味噌ラーメン山岡家 すすきの店", ShopNames.normalize("味噌ラーメン山岡家すすきの店"))
     }
 
@@ -33,7 +33,7 @@ class ShopNamesTest {
 
     @Test
     fun branchOf_returnsBranchWithoutBranchSuffix() {
-        assertEquals("ひたちなか", ShopNames.branchOf("山岡家 ひたちなか店"))
+        assertEquals("名古屋宝神", ShopNames.branchOf("山岡家 名古屋宝神店"))
         assertEquals("高田馬場", ShopNames.branchOf("日高屋高田馬場店"))
         assertNull(ShopNames.branchOf("山岡家"))
         assertNull(ShopNames.branchOf("麺匠ことぶき"))
@@ -41,7 +41,7 @@ class ShopNamesTest {
 
     @Test
     fun hasBranch_detectsWhetherChainNameIsComplete() {
-        assertTrue(ShopNames.hasBranch("山岡家 ひたちなか店"))
+        assertTrue(ShopNames.hasBranch("山岡家 名古屋宝神店"))
         assertTrue(ShopNames.hasBranch("麺匠ことぶき"))
         assertFalse(ShopNames.hasBranch("山岡家"))
         assertFalse(ShopNames.hasBranch("日高屋"))

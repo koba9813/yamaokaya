@@ -143,7 +143,7 @@ internal fun AddShopPage(
                                 errorMessage = null
                             },
                             label = { Text("店舗名") },
-                            placeholder = { Text("例: ラーメン 山岡家 ひたちなか店") },
+                            placeholder = { Text("例: ラーメン 山岡家 名古屋宝神店") },
                             isError = needsBranch,
                             supportingText = {
                                 when {
